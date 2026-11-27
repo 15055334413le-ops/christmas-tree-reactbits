@@ -626,6 +626,83 @@ export default function ThreeChristmasTree({
       trainGroup.add(car, win);
     });
 
+    // 3D Interactive Snowman beside the tree
+    const snowmanGroup = new THREE.Group();
+    snowmanGroup.position.set(2.05, -2.85, 1.35);
+    snowmanGroup.rotation.y = -0.55;
+    scene.add(snowmanGroup);
+
+    const snowMat3D = new THREE.MeshStandardMaterial({
+      color: '#f8fafc',
+      roughness: 0.45,
+      metalness: 0.08,
+    });
+    const scarfMat = new THREE.MeshStandardMaterial({
+      color: '#be123c',
+      roughness: 0.6,
+    });
+    const hatMat = new THREE.MeshStandardMaterial({
+      color: '#18181b',
+      roughness: 0.4,
+      metalness: 0.3,
+    });
+
+    const smBase = new THREE.Mesh(new THREE.SphereGeometry(0.28, 20, 20), snowMat3D);
+    smBase.position.y = 0.26;
+    const smMid = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 20), snowMat3D);
+    smMid.position.y = 0.64;
+    const smHead = new THREE.Mesh(new THREE.SphereGeometry(0.14, 20, 20), snowMat3D);
+    smHead.position.y = 0.92;
+    const smScarf = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.035, 10, 24), scarfMat);
+    smScarf.rotation.x = Math.PI / 2;
+    smScarf.position.y = 0.8;
+    const smNose = new THREE.Mesh(
+      new THREE.ConeGeometry(0.028, 0.12, 10),
+      new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.5 })
+    );
+    smNose.rotation.x = Math.PI / 2;
+    smNose.position.set(0, 0.92, 0.16);
+    const smHatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.025, 18), hatMat);
+    smHatBrim.position.y = 1.04;
+    const smHatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.16, 18), hatMat);
+    smHatTop.position.y = 1.13;
+
+    smMid.userData = { index: 40, label: '⛄ 雪人祝福：冬天快乐，注意保暖！', isSnowman: true };
+    snowmanGroup.add(smBase, smMid, smHead, smScarf, smNose, smHatBrim, smHatTop);
+
+    // 3D Candy Canes & Mini Frosted Pine Cones around the outer base
+    const candyGroup = new THREE.Group();
+    scene.add(candyGroup);
+    const candyPositions = [
+      { x: -2.05, z: 1.25, rot: 0.5 },
+      { x: -1.85, z: -1.55, rot: -0.6 },
+      { x: 1.95, z: -1.35, rot: 2.1 },
+    ];
+    const candyRedMat = new THREE.MeshStandardMaterial({
+      color: '#e11d48',
+      emissive: '#881337',
+      emissiveIntensity: 0.3,
+      roughness: 0.25,
+    });
+    const candyWhiteMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.2 });
+
+    candyPositions.forEach((cp) => {
+      const cane = new THREE.Group();
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.62, 10), candyWhiteMat);
+      stem.position.y = 0.31;
+      const hook = new THREE.Mesh(
+        new THREE.TorusGeometry(0.085, 0.032, 10, 18, Math.PI),
+        candyRedMat
+      );
+      hook.position.set(0.085, 0.62, 0);
+      const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.16, 10), candyRedMat);
+      stripe.position.y = 0.28;
+      cane.add(stem, hook, stripe);
+      cane.position.set(cp.x, -2.85, cp.z);
+      cane.rotation.y = cp.rot;
+      candyGroup.add(cane);
+    });
+
     // Subtle dark reflective floor pool
     const floorGeo = new THREE.CircleGeometry(5.5, 64);
     const floorMat = new THREE.MeshStandardMaterial({
@@ -810,7 +887,7 @@ export default function ThreeChristmasTree({
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
       raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects([...ornamentMeshes, ...giftMeshes, spikeV, spikeH, spikeZ], false);
+      const hits = raycaster.intersectObjects([...ornamentMeshes, ...giftMeshes, smMid, spikeV, spikeH, spikeZ], false);
 
       if (hits.length > 0) {
         const hitObj = hits[0].object;
@@ -836,7 +913,7 @@ export default function ThreeChristmasTree({
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
       raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects([...ornamentMeshes, ...giftMeshes, spikeV, spikeH, spikeZ], false);
+      const hits = raycaster.intersectObjects([...ornamentMeshes, ...giftMeshes, smMid, spikeV, spikeH, spikeZ], false);
       if (hits.length > 0) {
         const hitObj = hits[0].object;
         if (hitObj.parent === starGroup) {
@@ -867,6 +944,9 @@ export default function ThreeChristmasTree({
           controlsDataRef.current.focusUntil = performance.now() + 2400;
           if (hitObj.userData.isGift) {
             controlsDataRef.current.onGiftUnlocked?.(hitObj.userData.giftIdx, hitObj.userData);
+          } else if (hitObj.userData.isSnowman) {
+            controlsDataRef.current.snowBoost = 1.0;
+            controlsDataRef.current.onSelectWish?.(hitObj.userData);
           } else {
             controlsDataRef.current.onSelectWish?.(hitObj.userData);
           }
@@ -1068,8 +1148,11 @@ export default function ThreeChristmasTree({
       starGroup.visible = treeMat.uniforms.uMorph.value < 0.7;
       ornamentGroup.visible = treeMat.uniforms.uMorph.value < 0.75 && treeCascadeEase > 0.45;
       giftGroup.visible = treeMat.uniforms.uMorph.value < 0.65 && treeCascadeEase > 0.6;
+      snowmanGroup.visible = treeMat.uniforms.uMorph.value < 0.65 && treeCascadeEase > 0.65;
+      candyGroup.visible = treeMat.uniforms.uMorph.value < 0.65 && treeCascadeEase > 0.65;
       trainPivot.visible = treeMat.uniforms.uMorph.value < 0.65 && treeCascadeEase > 0.65;
       trainPivot.rotation.y = elapsed * 0.34;
+      snowmanGroup.rotation.y = -0.55 + Math.sin(elapsed * 1.4) * 0.08;
 
       for (let i = 0; i < ornamentMeshes.length; i++) {
         const m = ornamentMeshes[i];
