@@ -9,12 +9,14 @@ import { playChime, playStarBurst } from '../utils/soundEngine';
 const TREE_VERTEX_SHADER = `
   uniform float uTime;
   uniform float uMorph;
+  uniform float uHeart;
   uniform float uIntro;
   uniform float uWaveProgress;
   uniform float uBeat;
   uniform float uPixelRatio;
 
   attribute vec3 aGalaxyPos;
+  attribute vec3 aHeartPos;
   attribute float aSize;
   attribute float aPhase;
   attribute float aIsLight;
@@ -48,7 +50,10 @@ const TREE_VERTEX_SHADER = `
       nebulaPos += swim * uMorph;
     }
 
-    vec3 targetPos = mix(treePos, nebulaPos, uMorph);
+    vec3 baseTarget = mix(treePos, nebulaPos, uMorph);
+    // Heart morph with gentle heartbeat scale pulse
+    float heartBeat = 1.0 + sin(uTime * 3.6) * 0.045;
+    vec3 targetPos = mix(baseTarget, aHeartPos * heartBeat, uHeart);
 
     // One-Take Opening: cascades downward from the apex star (y=3.1 -> y=-2.7)
     float cascadeT = clamp((3.2 - targetPos.y) / 6.0, 0.0, 1.0); // 0 at apex, 1 at base
@@ -83,7 +88,9 @@ const TREE_VERTEX_SHADER = `
 
     gl_PointSize = aSize * sizeBoost * twinkle * uPixelRatio * (245.0 / -mvPosition.z);
 
-    vColor = mix(aColor, vec3(1.0, 0.92, 0.72), waveHit * 0.65 + igniteFlash * 0.65);
+    vec3 heartCol = mix(vec3(1.0, 0.45, 0.62), vec3(1.0, 0.85, 0.65), aIsLight);
+    vec3 mixedCol = mix(aColor, heartCol, uHeart * 0.82);
+    vColor = mix(mixedCol, vec3(1.0, 0.92, 0.72), waveHit * 0.65 + igniteFlash * 0.65);
     vAlpha = (aIsLight > 0.5 ? 0.88 : 0.78) * twinkle * localIntro;
     vIsLight = aIsLight;
   }
@@ -168,6 +175,7 @@ export default function ThreeChristmasTree({
   focusWishId = null,
   snowTrigger = 0,
   goldSnow = false,
+  heartMode = false,
   audioEnergyRef,
   gestureRef,
   onIntroComplete,
@@ -183,6 +191,7 @@ export default function ThreeChristmasTree({
 
   const controlsDataRef = useRef({
     targetMorph: 0,
+    targetHeart: 0,
     waveProgress: 0,
     waveActive: false,
     beatEnergy: 0,
@@ -204,6 +213,7 @@ export default function ThreeChristmasTree({
   });
 
   controlsDataRef.current.targetMorph = mode === 'galaxy' ? 1 : 0;
+  controlsDataRef.current.targetHeart = heartMode ? 1 : 0;
   controlsDataRef.current.introPaused = introPaused;
   controlsDataRef.current.goldSnow = goldSnow ? 1 : 0;
   controlsDataRef.current.theme = theme;
@@ -318,6 +328,7 @@ export default function ThreeChristmasTree({
     const FOLIAGE_SPLIT = isMobile ? 13900 : 27800;
     const positions = new Float32Array(PARTICLE_COUNT * 3);
     const galaxyPos = new Float32Array(PARTICLE_COUNT * 3);
+    const heartPos = new Float32Array(PARTICLE_COUNT * 3);
     const colors = new Float32Array(PARTICLE_COUNT * 3);
     const sizes = new Float32Array(PARTICLE_COUNT);
     const phases = new Float32Array(PARTICLE_COUNT);
@@ -400,12 +411,23 @@ export default function ThreeChristmasTree({
       galaxyPos[i3 + 1] = 0.4 + (Math.random() - 0.5) * 2.8;
       galaxyPos[i3 + 2] = Math.sin(gAngle) * gRadius;
 
+      // Volumetric 3D Heart target
+      const ht = Math.random() * Math.PI * 2;
+      const fill = Math.pow(Math.random(), 0.42);
+      const hx = 16 * Math.pow(Math.sin(ht), 3);
+      const hy = 13 * Math.cos(ht) - 5 * Math.cos(2 * ht) - 2 * Math.cos(3 * ht) - Math.cos(4 * ht);
+      const hScale = 0.16 * fill;
+      heartPos[i3] = hx * hScale;
+      heartPos[i3 + 1] = hy * hScale + 0.55;
+      heartPos[i3 + 2] = (Math.random() - 0.5) * 1.15 * (1.0 - Math.abs(fill - 0.5));
+
       phases[i] = Math.random() * Math.PI * 2;
     }
 
     const treeGeo = new THREE.BufferGeometry();
     treeGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     treeGeo.setAttribute('aGalaxyPos', new THREE.BufferAttribute(galaxyPos, 3));
+    treeGeo.setAttribute('aHeartPos', new THREE.BufferAttribute(heartPos, 3));
     treeGeo.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
     treeGeo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
     treeGeo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
@@ -420,6 +442,7 @@ export default function ThreeChristmasTree({
       uniforms: {
         uTime: { value: 0 },
         uMorph: { value: 0 },
+        uHeart: { value: 0 },
         uIntro: { value: 0 },
         uWaveProgress: { value: 0 },
         uBeat: { value: 0 },
@@ -1080,6 +1103,7 @@ export default function ThreeChristmasTree({
       treeMat.uniforms.uTime.value = elapsed;
       snowMat.uniforms.uTime.value = elapsed;
       treeMat.uniforms.uMorph.value += (data.targetMorph - treeMat.uniforms.uMorph.value) * 0.045;
+      treeMat.uniforms.uHeart.value += (data.targetHeart - treeMat.uniforms.uHeart.value) * 0.055;
 
       if (data.waveActive) {
         data.waveProgress += 0.016;
@@ -1145,12 +1169,13 @@ export default function ThreeChristmasTree({
       starGroup.rotation.y = elapsed * 0.45 + (1 - starDropEase) * 6.0;
       const starPulse = 1 + Math.sin(elapsed * 2.2) * 0.06 + data.beatEnergy * 0.18;
       starGroup.scale.setScalar(hoveredMesh === starGroup ? starPulse * 1.2 : starPulse);
-      starGroup.visible = treeMat.uniforms.uMorph.value < 0.7;
-      ornamentGroup.visible = treeMat.uniforms.uMorph.value < 0.75 && treeCascadeEase > 0.45;
-      giftGroup.visible = treeMat.uniforms.uMorph.value < 0.65 && treeCascadeEase > 0.6;
-      snowmanGroup.visible = treeMat.uniforms.uMorph.value < 0.65 && treeCascadeEase > 0.65;
-      candyGroup.visible = treeMat.uniforms.uMorph.value < 0.65 && treeCascadeEase > 0.65;
-      trainPivot.visible = treeMat.uniforms.uMorph.value < 0.65 && treeCascadeEase > 0.65;
+      const hideTreeProps = treeMat.uniforms.uMorph.value > 0.65 || treeMat.uniforms.uHeart.value > 0.35;
+      starGroup.visible = !hideTreeProps;
+      ornamentGroup.visible = !hideTreeProps && treeCascadeEase > 0.45;
+      giftGroup.visible = !hideTreeProps && treeCascadeEase > 0.6;
+      snowmanGroup.visible = !hideTreeProps && treeCascadeEase > 0.65;
+      candyGroup.visible = !hideTreeProps && treeCascadeEase > 0.65;
+      trainPivot.visible = !hideTreeProps && treeCascadeEase > 0.65;
       trainPivot.rotation.y = elapsed * 0.34;
       snowmanGroup.rotation.y = -0.55 + Math.sin(elapsed * 1.4) * 0.08;
 

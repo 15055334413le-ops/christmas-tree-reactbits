@@ -4,6 +4,7 @@ import {
   Eye,
   EyeOff,
   Hand,
+  Heart,
   Layers,
   Mic,
   Music,
@@ -21,7 +22,8 @@ import ClickSpark from './components/ClickSpark';
 import Dock from './components/Dock';
 import FestiveCornerGarland from './components/FestiveCornerGarland';
 import HandGestureController from './components/HandGestureController';
-import PrologueOverlay from './components/PrologueOverlay';
+import InteractiveStoryIntro from './components/InteractiveStoryIntro';
+import PlayfulChristmasNote from './components/PlayfulChristmasNote';
 import StarBorder from './components/StarBorder';
 import ThreeChristmasTree from './components/ThreeChristmasTree';
 import WinterSkyShader from './components/WinterSkyShader';
@@ -55,11 +57,17 @@ export default function App() {
     const sp = new URLSearchParams(window.location.search);
     return {
       to: sp.get('to') || '',
+      from: sp.get('from') || '我',
       msg: sp.get('msg') || '',
       theme: sp.get('theme') || '',
       bg: sp.get('bg') || '',
     };
   }, []);
+
+  const [herName, setHerName] = useState(urlParams.to || '');
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [noteShownOnce, setNoteShownOnce] = useState(false);
+  const [heartMode, setHeartMode] = useState(false);
 
   const [themeKey, setThemeKey] = useState(() =>
     urlParams.theme && THEMES[urlParams.theme] ? urlParams.theme : 'champagne'
@@ -285,7 +293,7 @@ export default function App() {
     // Editorial holiday card typography watermark
     ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
     ctx.font = 'italic 36px Georgia, serif';
-    ctx.fillText('Merry Christmas', 42, 64);
+    ctx.fillText(herName ? `Merry Christmas, ${herName}` : 'Merry Christmas', 42, 64);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
     ctx.font = '11px monospace';
     ctx.fillText(`THE WINTER SOLSTICE TREE · ${new Date().getFullYear()}`, 42, 86);
@@ -395,19 +403,30 @@ export default function App() {
         onClick: () => setGestureEnabled((g) => !g),
       },
       {
+        id: 'note',
+        label: '圣诞小纸条',
+        icon: <Heart size={18} />,
+        active: noteOpen || heartMode,
+        activeColor: '#fb7185',
+        onClick: () => setNoteOpen((o) => !o),
+      },
+      {
         id: 'replay',
         label: '重播开场动画',
         icon: <RotateCcw size={17} />,
         active: false,
         onClick: () => {
           setMode('tree');
+          setHeartMode(false);
+          setNoteOpen(false);
+          setNoteShownOnce(false);
           setHudVisible(false);
           setPrologueActive(true);
           setIntroKey((k) => k + 1);
         },
       },
     ],
-    [mode, theme, bgStyleIdx, isMusicPlaying, carolIdx, micActive, isWishOpen, gestureEnabled]
+    [mode, theme, bgStyleIdx, isMusicPlaying, carolIdx, micActive, isWishOpen, gestureEnabled, noteOpen, heartMode]
   );
 
   return (
@@ -426,16 +445,20 @@ export default function App() {
           speed={isMusicPlaying ? 0.58 : 0.42}
         />
 
-        {/* Part 1: Editorial Prologue Curtain (supports ?to=&msg= gift links) */}
-        <PrologueOverlay
+        {/* Part 1 & 2: Interactive Name Invitation + Dual-Star Merge Ritual */}
+        <InteractiveStoryIntro
           triggerKey={introKey}
           accentColor={theme.accent}
-          giftTo={urlParams.to}
+          initialName={urlParams.to}
+          senderName={urlParams.from}
           giftMsg={urlParams.msg}
-          onFinish={() => setPrologueActive(false)}
+          onComplete={(enteredName) => {
+            setHerName(enteredName);
+            setPrologueActive(false);
+          }}
         />
 
-        {/* Part 2: Fullscreen 3D WebGL HDR Christmas Tree */}
+        {/* Part 3: Fullscreen 3D WebGL HDR Christmas Tree */}
         <div className="relative z-10 h-full w-full mix-blend-screen">
           <ThreeChristmasTree
             theme={theme}
@@ -448,9 +471,19 @@ export default function App() {
             focusWishId={focusWishId}
             snowTrigger={snowTrigger}
             goldSnow={goldSnow}
+            heartMode={heartMode}
             audioEnergyRef={audioEnergyRef}
             gestureRef={gestureRef}
-            onIntroComplete={() => setHudVisible(true)}
+            onIntroComplete={() => {
+              setHudVisible(true);
+              if (herName) {
+                setToast(`✨ ${herName}，圣诞快乐，这棵树是为你点亮的`);
+              }
+              if (!noteShownOnce) {
+                setNoteShownOnce(true);
+                setTimeout(() => setNoteOpen(true), 3400);
+              }
+            }}
             onSelectWish={(orn) => setToast(`${orn.label}`)}
             onGiftUnlocked={handleGiftUnlocked}
             onSnowShake={() => setToast('❄️ 摇晃雪球！暴雪漫天模式已触发')}
@@ -463,6 +496,34 @@ export default function App() {
             }}
           />
         </div>
+
+        {/* Act 3: Playful Interactive Christmas Note with Runaway Button */}
+        <PlayfulChristmasNote
+          open={noteOpen && !focusMode}
+          herName={herName || '你'}
+          accentColor={theme.accent}
+          onClose={() => setNoteOpen(false)}
+          onAccept={() => {
+            setNoteOpen(false);
+            setMode('tree');
+            setHeartMode(true);
+            setGoldSnow(true);
+            playStarBurst();
+            setBurstSignal((s) => s + 1);
+            const loveId = `love-${Date.now()}`;
+            setWishes((prev) => [
+              ...prev,
+              {
+                id: loveId,
+                text: `💛 ${herName || '你'} & ${urlParams.from} · 一起看雪`,
+                author: urlParams.from,
+                color: '#fb7185',
+              },
+            ]);
+            setToast(`💛 ${herName || '你'}，约定好了一起看雪！`);
+            setTimeout(() => setHeartMode(false), 5000);
+          }}
+        />
 
         {/* Corner Draped Fairy-Light Garland */}
         {hudVisible && !focusMode && (
