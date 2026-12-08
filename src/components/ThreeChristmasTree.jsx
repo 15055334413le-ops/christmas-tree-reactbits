@@ -1012,10 +1012,14 @@ export default function ThreeChristmasTree({
         data.focusWishId = null;
       }
 
-      // Genesis Star position & rotation
+      // Genesis Star position, rotation & firefly-like organic breathing glow
       starGroup.position.y = THREE.MathUtils.lerp(9.5, 3.35, starDropEase);
       starGroup.rotation.y = elapsed * 0.45 + (1 - starDropEase) * 6.0;
-      const starPulse = 1 + Math.sin(elapsed * 2.2) * 0.06 + data.beatEnergy * 0.18;
+      const breathWave = 0.5 + 0.5 * Math.sin(elapsed * 1.35 + Math.sin(elapsed * 0.65) * 0.45);
+      const firefly = Math.pow(breathWave, 1.85);
+      starMat.emissiveIntensity = 0.42 + firefly * 2.25 + data.beatEnergy * 0.85;
+      apexLight.intensity = 0.95 + firefly * 3.5 + data.beatEnergy * 1.2;
+      const starPulse = 0.92 + firefly * 0.22 + data.beatEnergy * 0.16;
       starGroup.scale.setScalar(hoveredMesh === starGroup ? starPulse * 1.2 : starPulse);
       const hideTreeProps = treeMat.uniforms.uMorph.value > 0.65 || treeMat.uniforms.uHeart.value > 0.35;
       starGroup.visible = !hideTreeProps;
