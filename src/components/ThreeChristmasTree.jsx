@@ -187,7 +187,6 @@ export default function ThreeChristmasTree({
 }) {
   const mountRef = useRef(null);
   const [tooltip, setTooltip] = useState(null);
-  const [chargeUI, setChargeUI] = useState(null); // { x, y, progress }
 
   const controlsDataRef = useRef({
     targetMorph: 0,
@@ -946,21 +945,14 @@ export default function ThreeChristmasTree({
       fwGeo.attributes.color.needsUpdate = true;
     };
 
-    // Raycaster + Shake Snowglobe + Hold-to-Charge + Triple-Click Star
+    // Raycaster + Shake Snowglobe + Triple-Click Star
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2(-99, -99);
     let hoveredMesh = null;
     const shakeTracker = { lastX: 0, lastDir: 0, flips: 0, windowStart: 0, cooldown: 0 };
     const starClicks = { count: 0, lastAt: 0 };
-    const holdState = { active: false, downX: 0, downY: 0, startAt: 0, progress: 0 };
 
     const onPointerMove = (e) => {
-      if (holdState.active && Math.hypot(e.clientX - holdState.downX, e.clientY - holdState.downY) > 12) {
-        holdState.active = false;
-        holdState.progress = 0;
-        setChargeUI(null);
-      }
-
       const now = performance.now();
       const dx = e.clientX - shakeTracker.lastX;
       if (Math.abs(dx) > 26 && shakeTracker.lastX > 0) {
@@ -1054,32 +1046,11 @@ export default function ThreeChristmasTree({
         }
       } else {
         controlsDataRef.current.focusUntil = 0;
-        holdState.active = true;
-        holdState.downX = e.clientX;
-        holdState.downY = e.clientY;
-        holdState.startAt = performance.now();
-        holdState.progress = 0;
-      }
-    };
-
-    const onPointerUp = () => {
-      if (holdState.active) {
-        if (holdState.progress >= 0.45) {
-          playStarBurst();
-          controlsDataRef.current.waveActive = true;
-          controlsDataRef.current.waveProgress = 0.01;
-          controlsDataRef.current.triggerFireworks = true;
-          controlsDataRef.current.onCelebration?.();
-        }
-        holdState.active = false;
-        holdState.progress = 0;
-        setChargeUI(null);
       }
     };
 
     renderer.domElement.addEventListener('pointermove', onPointerMove);
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('pointerup', onPointerUp);
 
     const onResize = () => {
       const w = container.clientWidth || window.innerWidth;
@@ -1201,16 +1172,6 @@ export default function ThreeChristmasTree({
       snowMat.uniforms.uSnowBoost.value = data.snowBoost;
       snowMat.uniforms.uGoldSnow.value += (data.goldSnow - snowMat.uniforms.uGoldSnow.value) * 0.05;
 
-      // Hold-to-charge ring progress
-      if (holdState.active) {
-        const heldMs = performance.now() - holdState.startAt;
-        if (heldMs > 240) {
-          holdState.progress = Math.min(1, (heldMs - 240) / 1150);
-          controlsDataRef.current.snowBoost = Math.max(controlsDataRef.current.snowBoost, holdState.progress * 0.65);
-          setChargeUI({ x: holdState.downX, y: holdState.downY, progress: holdState.progress });
-        }
-      }
-
       // Celebration 3D fireworks update
       if (data.triggerFireworks) {
         data.triggerFireworks = false;
@@ -1323,7 +1284,6 @@ export default function ThreeChristmasTree({
       window.removeEventListener('resize', onResize);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('pointerup', onPointerUp);
       controls.dispose();
       treeGeo.dispose();
       treeMat.dispose();
@@ -1361,37 +1321,6 @@ export default function ThreeChristmasTree({
           {tooltip.author && (
             <span className="ml-2 text-[10px] text-white/50">— {tooltip.author}</span>
           )}
-        </div>
-      )}
-      {chargeUI && (
-        <div
-          className="pointer-events-none fixed z-40 -translate-x-1/2 -translate-y-1/2"
-          style={{ left: chargeUI.x, top: chargeUI.y }}
-        >
-          <svg width="76" height="76" viewBox="0 0 76 76" className="-rotate-90">
-            <circle
-              cx="38"
-              cy="38"
-              r="30"
-              fill="none"
-              stroke="rgba(255,255,255,0.16)"
-              strokeWidth="2.5"
-            />
-            <circle
-              cx="38"
-              cy="38"
-              r="30"
-              fill="none"
-              stroke={theme.goldLight}
-              strokeWidth="3"
-              strokeLinecap="round"
-              strokeDasharray={188.5}
-              strokeDashoffset={188.5 * (1 - chargeUI.progress)}
-            />
-          </svg>
-          <div className="mt-1 text-center font-mono text-[10px] tracking-widest text-white/90">
-            {chargeUI.progress >= 0.45 ? '松手释放奇迹' : '蓄力中...'}
-          </div>
         </div>
       )}
     </div>
