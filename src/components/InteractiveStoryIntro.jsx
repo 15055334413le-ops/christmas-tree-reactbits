@@ -198,6 +198,7 @@ export default function InteractiveStoryIntro({
   const [gender, setGender] = useState('female'); // 'female' | 'male'
   const [shake, setShake] = useState(false);
   const [hint, setHint] = useState('');
+  const [modalGlow, setModalGlow] = useState({ x: 0, y: 0, active: false });
 
   const modalRef = useRef(null);
   const canvasRef = useRef(null);
@@ -842,6 +843,12 @@ export default function InteractiveStoryIntro({
       {phase === 'ask' && (
         <div
           ref={modalRef}
+          onMouseMove={(e) => {
+            const r = modalRef.current?.getBoundingClientRect();
+            if (!r) return;
+            setModalGlow({ x: e.clientX - r.left, y: e.clientY - r.top, active: true });
+          }}
+          onMouseLeave={() => setModalGlow((g) => ({ ...g, active: false }))}
           className={`relative z-10 mx-4 w-full max-w-md rounded-3xl border border-white/20 p-7 text-center shadow-2xl transition-transform ${
             shake ? 'animate-bounce' : ''
           }`}
@@ -853,6 +860,20 @@ export default function InteractiveStoryIntro({
               'inset 0 1px 1px rgba(255,255,255,0.45), inset 0 0 24px rgba(186,230,253,0.08), 0 30px 70px rgba(0,0,0,0.65)',
           }}
         >
+          {/* Clipped inner cursor spotlight (never bleeds outside modal) */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl transition-opacity duration-300"
+            style={{ opacity: modalGlow.active ? 1 : 0 }}
+          >
+            <div
+              className="h-full w-full"
+              style={{
+                background: `radial-gradient(260px circle at ${modalGlow.x}px ${modalGlow.y}px, rgba(255, 248, 228, 0.16) 0%, rgba(186, 230, 253, 0.06) 45%, transparent 72%)`,
+              }}
+            />
+          </div>
+
           {/* Thin Frosted Snow Cap along the top edge of the modal */}
           <svg
             aria-hidden

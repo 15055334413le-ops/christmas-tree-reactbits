@@ -10,6 +10,8 @@ export default function Dock({ items }) {
   const [isDockHovered, setIsDockHovered] = useState(false);
   const [hoveredIdx, setHoveredIdx] = useState(null);
   const [isTouch, setIsTouch] = useState(false);
+  const [dockGlow, setDockGlow] = useState({ x: 0, y: 0, active: false });
+  const navRef = useRef(null);
   const collapseTimerRef = useRef(null);
 
   useEffect(() => {
@@ -50,7 +52,15 @@ export default function Dock({ items }) {
       className="-m-4 p-4"
     >
       <nav
+        ref={navRef}
         aria-label="Controls Dock"
+        onMouseMove={(e) => {
+          if (isTouch) return;
+          const r = navRef.current?.getBoundingClientRect();
+          if (!r) return;
+          setDockGlow({ x: e.clientX - r.left, y: e.clientY - r.top, active: true });
+        }}
+        onMouseLeave={() => setDockGlow((g) => ({ ...g, active: false }))}
         className="relative flex h-14 max-w-[94vw] items-center gap-1 overflow-x-auto rounded-full px-2.5 transition-all duration-300 ease-out sm:gap-1.5 sm:px-3"
         style={{
           transform: isDockHovered
@@ -68,6 +78,20 @@ export default function Dock({ items }) {
             '0 20px 50px rgba(0, 0, 0, 0.48), inset 0 1px 1px rgba(255, 255, 255, 0.45), inset 0 -1px 1px rgba(255, 255, 255, 0.1)',
         }}
       >
+        {/* Clipped inner cursor spotlight (never bleeds outside Dock capsule) */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-full transition-opacity duration-250"
+          style={{ opacity: dockGlow.active ? 1 : 0 }}
+        >
+          <div
+            className="h-full w-full"
+            style={{
+              background: `radial-gradient(155px circle at ${dockGlow.x}px ${dockGlow.y}px, rgba(255, 250, 235, 0.22) 0%, rgba(186, 230, 253, 0.08) 48%, transparent 74%)`,
+            }}
+          />
+        </div>
+
         {/* Thin Frosted Snow Cap & Festive Holly Accent along the top edge */}
         <svg
           aria-hidden
