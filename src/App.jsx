@@ -42,12 +42,11 @@ const BG_STYLES = [
   { id: 'prism', label: '水晶棱镜 Prism' },
   { id: 'cosmos', label: '深空星轨 Cosmos' },
 ];
-const WISH_CHARMS = ['⭐', '❄️', '🔔', '🎁', '🦌'];
 const XMAS_QUOTES = [
-  '🎄 愿圣诞的星光照亮你的整个冬夜',
-  '❄️ 平安喜乐，万事胜意',
-  '🔔 铃声响起，好运正悄悄降临',
-  '🎁 May your days be merry and bright!',
+  '愿圣诞的星光照亮你的整个冬夜',
+  '平安喜乐，万事胜意',
+  '铃声响起，好运正悄悄降临',
+  'May your days be merry and bright',
 ];
 const STORAGE_KEY = 'noel_wishes_2026_v1';
 
@@ -90,7 +89,7 @@ export default function App() {
     return INITIAL_WISHES;
   });
   const [wishInput, setWishInput] = useState('');
-  const [wishCharm, setWishCharm] = useState('⭐');
+  const [wishColorIdx, setWishColorIdx] = useState(0);
   const [isWishOpen, setIsWishOpen] = useState(false);
   const [wishDrawerOpen, setWishDrawerOpen] = useState(false);
   const [focusWishId, setFocusWishId] = useState(null);
@@ -154,7 +153,7 @@ export default function App() {
       try {
         await micRef.current.start();
         setMicActive(true);
-        setToast('🎙️ 声浪律动已开启：播放音乐或拍手试试！');
+        setToast('声浪律动已开启：播放音乐或拍手试试');
       } catch {
         setToast('未检测到麦克风或权限被拒绝');
       }
@@ -173,7 +172,7 @@ export default function App() {
     try {
       await navigator.clipboard.writeText(url);
       playStarBurst();
-      setToast('🔗 专属圣诞信物链接已复制！发送给 TA 即可查看');
+      setToast('专属圣诞信物链接已复制，发给 TA 即可查看');
     } catch {
       setToast(`信物链接已生成：${url}`);
     }
@@ -182,18 +181,18 @@ export default function App() {
   const handleGiftUnlocked = (giftIdx, giftData) => {
     if (giftIdx === 0) {
       setGoldSnow((g) => !g);
-      setToast(`🎁 盲盒彩蛋：${!goldSnow ? '金色星雪模式已开启 ✨' : '已恢复银白雪花 ❄️'}`);
+      setToast(`盲盒彩蛋：${!goldSnow ? '金色星雪模式已开启' : '已恢复银白雪花'}`);
     } else if (giftIdx === 1) {
       setSnowTrigger((s) => s + 1);
-      setToast('🎁 盲盒彩蛋：冬夜暴雪降临 ❄️');
+      setToast('盲盒彩蛋：冬夜暴雪降临');
     } else if (giftIdx === 2) {
       playStarBurst();
       setBurstSignal((s) => s + 1);
-      setToast('🎁 盲盒彩蛋：星光礼赞烟花 🎆');
+      setToast('盲盒彩蛋：星光礼赞烟花');
     } else if (giftIdx === 3) {
       nextCarol();
     } else {
-      setToast(giftData?.label || '🎁 Merry Christmas!');
+      setToast(giftData?.label || 'Merry Christmas');
     }
   };
 
@@ -231,7 +230,7 @@ export default function App() {
   const triggerIgnite = () => {
     playStarBurst();
     setBurstSignal((s) => s + 1);
-    setToast('✨ 星光礼赞已点亮');
+    setToast('星光礼赞已点亮');
   };
 
   const cycleTheme = () => {
@@ -246,18 +245,18 @@ export default function App() {
     e.preventDefault();
     const trimmed = wishInput.trim();
     if (!trimmed) return;
-    const col = theme.ornamentColors[wishes.length % theme.ornamentColors.length];
+    const col = theme.ornamentColors[wishColorIdx % theme.ornamentColors.length];
     const newId = `wish-${Date.now()}`;
     setWishes((prev) => [
       ...prev,
-      { id: newId, text: `${wishCharm} ${trimmed}`, author: 'You', color: col },
+      { id: newId, text: trimmed, author: 'You', color: col },
     ]);
     setWishInput('');
     setIsWishOpen(false);
     playStarBurst();
     setBurstSignal((s) => s + 1);
     setFocusWishId(newId);
-    setToast('🌠 心愿星辰已挂上树梢');
+    setToast('心愿星辰已挂上树梢');
   };
 
   const exportChristmasCard = () => {
@@ -303,7 +302,7 @@ export default function App() {
     link.href = out.toDataURL('image/png');
     link.click();
     playChime(5, 0.12);
-    setToast('📸 圣诞贺卡已保存为高清 PNG');
+    setToast('圣诞贺卡已保存为高清 PNG');
   };
 
   const dockItems = useMemo(
@@ -477,7 +476,7 @@ export default function App() {
             onIntroComplete={() => {
               setHudVisible(true);
               if (herName) {
-                setToast(`✨ ${herName}，圣诞快乐，这棵树是为你点亮的`);
+                setToast(`${herName}，圣诞快乐，这棵树是为你点亮的`);
               }
               if (!noteShownOnce) {
                 setNoteShownOnce(true);
@@ -486,10 +485,10 @@ export default function App() {
             }}
             onSelectWish={(orn) => setToast(`${orn.label}`)}
             onGiftUnlocked={handleGiftUnlocked}
-            onSnowShake={() => setToast('❄️ 摇晃雪球！暴雪漫天模式已触发')}
+            onSnowShake={() => setToast('摇晃雪球 · 暴雪漫天模式已触发')}
             onCelebration={() => {
               setBurstSignal((s) => s + 1);
-              setToast('🎆 北极星盛典！圣诞烟花齐放');
+              setToast('北极星盛典 · 圣诞烟花齐放');
             }}
             onRegisterCanvas={(el) => {
               treeCanvasRef.current = el;
@@ -515,12 +514,12 @@ export default function App() {
               ...prev,
               {
                 id: loveId,
-                text: `💛 ${herName || '你'} & ${urlParams.from} · 一起看雪`,
+                text: `${herName || '你'} & ${urlParams.from} · 一起看雪`,
                 author: urlParams.from,
                 color: '#fb7185',
               },
             ]);
-            setToast(`💛 ${herName || '你'}，约定好了一起看雪！`);
+            setToast(`${herName || '你'}，约定好了一起看雪`);
             setTimeout(() => setHeartMode(false), 5000);
           }}
         />
@@ -573,16 +572,18 @@ export default function App() {
                   playChime(Math.floor(Math.random() * 7), 0.11);
                   setToast(q);
                 }}
-                className="cursor-pointer rounded-full px-2.5 py-0.5 transition hover:bg-white/10 hover:text-white"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-0.5 transition hover:bg-white/10 hover:text-white"
               >
-                🎄 {daysToXmas === 0 ? 'MERRY XMAS' : `${daysToXmas}D TO XMAS`}
+                <TreePine size={11} style={{ color: theme.accent }} />
+                <span>{daysToXmas === 0 ? 'MERRY XMAS' : `${daysToXmas}D TO XMAS`}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setWishDrawerOpen((o) => !o)}
-                className="cursor-pointer rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] text-white/85 backdrop-blur-xl transition hover:border-white/30 hover:bg-white/20"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] text-white/85 backdrop-blur-xl transition hover:border-white/30 hover:bg-white/20"
               >
-                ✨ {wishes.length} WISHES · 星图
+                <Sparkles size={11} style={{ color: theme.accent }} />
+                <span>{wishes.length} WISHES · 星图</span>
               </button>
             </div>
           </div>
@@ -625,7 +626,7 @@ export default function App() {
                     // Pass clean id for lookup
                     setFocusWishId(w.id);
                     playChime(idx, 0.12);
-                    setToast(`✨ 聚焦心愿：${w.text}`);
+                    setToast(`聚焦心愿：${w.text}`);
                   }}
                   className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-left text-xs transition hover:border-white/25 hover:bg-white/15"
                 >
@@ -673,18 +674,20 @@ export default function App() {
                 boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.38), 0 20px 50px rgba(0,0,0,0.55)',
               }}
             >
-              <div className="flex items-center gap-1 pl-1">
-                {WISH_CHARMS.map((ch) => (
+              <div className="flex items-center gap-1.5 pl-2">
+                {theme.ornamentColors.map((col, idx) => (
                   <button
-                    key={ch}
+                    key={col}
                     type="button"
-                    onClick={() => setWishCharm(ch)}
-                    className={`cursor-pointer rounded-lg px-1.5 py-1 text-xs transition ${
-                      wishCharm === ch ? 'scale-110 bg-white/20' : 'opacity-55 hover:opacity-100'
-                    }`}
-                  >
-                    {ch}
-                  </button>
+                    onClick={() => setWishColorIdx(idx)}
+                    aria-label={`选择心愿色 ${idx + 1}`}
+                    className="h-4 w-4 cursor-pointer rounded-full border transition-transform hover:scale-110"
+                    style={{
+                      backgroundColor: col,
+                      borderColor: wishColorIdx === idx ? '#ffffff' : 'transparent',
+                      boxShadow: wishColorIdx === idx ? `0 0 8px ${col}` : 'none',
+                    }}
+                  />
                 ))}
               </div>
               <input
@@ -744,10 +747,10 @@ export default function App() {
           onDiscreteGesture={(type) => {
             if (type === 'open') {
               setMode('galaxy');
-              setToast('🖐️ 星云散开 · 自由游动');
+              setToast('星云散开 · 自由游动');
             } else if (type === 'fist') {
               setMode('tree');
-              setToast('✊ 聚拢成树');
+              setToast('聚拢成树');
             } else if (type === 'point') {
               triggerIgnite();
             } else if (type === 'victory') {
@@ -755,11 +758,11 @@ export default function App() {
             } else if (type === 'thumb') {
               playStarBurst();
               setBurstSignal((s) => s + 1);
-              setToast('👍 点赞盛典 · 金色礼赞点亮');
+              setToast('点赞盛典 · 金色礼赞点亮');
             } else if (type === 'wave') {
               playChime(6, 0.12);
               setSnowTrigger((s) => s + 1);
-              setToast('❄️ 隔空挥手 · 暴雪漫天已触发');
+              setToast('隔空挥手 · 暴雪漫天已触发');
             }
           }}
         />

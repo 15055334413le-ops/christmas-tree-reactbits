@@ -14,14 +14,14 @@ const HAND_CONNECTIONS = [
 const FINGERTIPS = [4, 8, 12, 16, 20];
 
 const GESTURE_GUIDE = [
-  { key: 'move', icon: '👋', label: '挥手 · 旋转/暴雪' },
-  { key: 'open', icon: '🖐️', label: '张开 · 星云游动' },
-  { key: 'fist', icon: '✊', label: '握拳 · 聚拢成树' },
-  { key: 'pinch', icon: '🤏', label: '捏合 · 缩放远近' },
-  { key: 'point', icon: '☝️', label: '单指 · 点亮光波' },
-  { key: 'victory', icon: '✌️', label: '比耶 · 切换主题' },
-  { key: 'thumb', icon: '👍', label: '点赞 · 烟花盛典' },
-  { key: 'wave', icon: '❄️', label: '快挥 · 触发暴雪' },
+  { key: 'move', tag: '01', label: '挥手 · 旋转视角' },
+  { key: 'open', tag: '02', label: '张开 · 星云游动' },
+  { key: 'fist', tag: '03', label: '握拳 · 聚拢成树' },
+  { key: 'pinch', tag: '04', label: '捏合 · 缩放远近' },
+  { key: 'point', tag: '05', label: '单指 · 点亮光波' },
+  { key: 'victory', tag: '06', label: '比耶 · 切换主题' },
+  { key: 'thumb', tag: '07', label: '点赞 · 烟花盛典' },
+  { key: 'wave', tag: '08', label: '快挥 · 触发暴雪' },
 ];
 
 function dist2D(a, b) {
@@ -231,7 +231,7 @@ export default function HandGestureController({
 
                 const matched = GESTURE_GUIDE.find((g) => g.key === detectedType);
                 setActiveType(detectedType);
-                setGestureLabel(matched ? `${matched.icon} ${matched.label}` : '👋 隔空旋转');
+                setGestureLabel(matched ? matched.label : '隔空旋转');
 
                 callbacksRef.current.onGestureState?.({
                   active: true,
@@ -374,7 +374,7 @@ export default function HandGestureController({
                 color: isCurrent ? '#ffffff' : 'rgba(255,255,255,0.7)',
               }}
             >
-              <span>{item.icon}</span>
+              <span className="font-mono text-[9px] opacity-55">{item.tag}</span>
               <span className="truncate">{item.label}</span>
             </div>
           );

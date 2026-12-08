@@ -4,11 +4,11 @@ import StarBorder from './StarBorder';
 import { playChime } from '../utils/soundEngine';
 
 const DODGE_LABELS = [
-  '再想想 😜',
-  '抓不到我～',
-  '点左边那个嘛 💛',
-  '真的不想吗 🥺',
-  '再跑就下暴雪啦 ❄️',
+  '再想想',
+  '抓不到我',
+  '点左边那个嘛',
+  '真的不想吗',
+  '再跑就下暴雪啦',
 ];
 
 /**
@@ -76,7 +76,7 @@ export default function PlayfulChristmasNote({
 
         <div className="relative mt-6 flex items-center justify-center gap-3 min-h-[46px]">
           <StarBorder onClick={onAccept} color={accentColor} speed="3.2s">
-            <span className="px-1.5">当然想 💛</span>
+            <span className="px-1.5">当然想</span>
           </StarBorder>
 
           <button

@@ -1142,7 +1142,7 @@ export default function ThreeChristmasTree({
             />
           </svg>
           <div className="mt-1 text-center font-mono text-[10px] tracking-widest text-white/90">
-            {chargeUI.progress >= 0.45 ? '松手释放奇迹 ✨' : '蓄力中...'}
+            {chargeUI.progress >= 0.45 ? '松手释放奇迹' : '蓄力中...'}
           </div>
         </div>
       )}

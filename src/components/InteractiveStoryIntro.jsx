@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Snowflake } from 'lucide-react';
 import { DecryptedText, ShinyText } from './KineticText';
 import StarBorder from './StarBorder';
 import { playChime, playStarBurst } from '../utils/soundEngine';
@@ -602,12 +603,18 @@ export default function InteractiveStoryIntro({
           drawDoodlePerson(ctx, -doodleGap, doodleY, doodleScale, a.herGender, true, true, t, doodleStroke);
           drawDoodlePerson(ctx, doodleGap, doodleY, doodleScale, a.meGender, true, false, t, doodleStroke);
 
-          // Floating little heart above joined hands
-          const heartPop = Math.min(1, lt * 3);
+          // Floating vector heart above joined hands (no emoji)
+          const heartPop = Math.min(1, lt * 3) * doodleScale;
+          ctx.save();
+          ctx.translate(0, doodleY - 50 * doodleScale);
+          ctx.scale(heartPop * 0.75, heartPop * 0.75);
           ctx.fillStyle = '#fb7185';
-          ctx.font = `${Math.round(18 * doodleScale * heartPop)}px sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.fillText('💛', 0, doodleY - 46 * doodleScale);
+          ctx.beginPath();
+          ctx.moveTo(0, 6);
+          ctx.bezierCurveTo(-12, -2, -12, -14, 0, -6);
+          ctx.bezierCurveTo(12, -14, 12, -2, 0, 6);
+          ctx.fill();
+          ctx.restore();
           ctx.restore();
         }
 
@@ -643,21 +650,30 @@ export default function InteractiveStoryIntro({
           ctx.fill();
           ctx.stroke();
 
-          // Wax seal once flap closes
+          // Wax seal once flap closes (vector 4-point star emblem)
           if (flapCloseP > 0.65) {
             const sealScale = (flapCloseP - 0.65) / 0.35;
+            const sy = topY + envH * 0.5;
             ctx.fillStyle = '#be123c';
             ctx.shadowColor = accentColor;
             ctx.shadowBlur = 16;
             ctx.beginPath();
-            ctx.arc(0, topY + envH * 0.5, 14 * sealScale, 0, Math.PI * 2);
+            ctx.arc(0, sy, 14 * sealScale, 0, Math.PI * 2);
             ctx.fill();
             ctx.shadowBlur = 0;
             ctx.fillStyle = '#fef3c7';
-            ctx.font = `${Math.round(12 * sealScale)}px sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText('❄', 0, topY + envH * 0.5 + 0.5);
+            const sr = 6.5 * sealScale;
+            ctx.beginPath();
+            ctx.moveTo(0, sy - sr);
+            ctx.lineTo(sr * 0.25, sy - sr * 0.25);
+            ctx.lineTo(sr, sy);
+            ctx.lineTo(sr * 0.25, sy + sr * 0.25);
+            ctx.lineTo(0, sy + sr);
+            ctx.lineTo(-sr * 0.25, sy + sr * 0.25);
+            ctx.lineTo(-sr, sy);
+            ctx.lineTo(-sr * 0.25, sy - sr * 0.25);
+            ctx.closePath();
+            ctx.fill();
           }
           ctx.restore();
         }
@@ -703,7 +719,7 @@ export default function InteractiveStoryIntro({
     const trimmed = nameInput.trim();
     if (!trimmed) {
       setShake(true);
-      setHint('别害羞，告诉我你的名字呀 ❄️');
+      setHint('别害羞，告诉我你的名字呀');
       playChime(0, 0.08);
       setTimeout(() => setShake(false), 450);
       return;
@@ -836,8 +852,8 @@ export default function InteractiveStoryIntro({
             boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.38), 0 30px 70px rgba(0,0,0,0.65)',
           }}
         >
-          <div className="mb-2 text-xl" style={{ textShadow: `0 0 20px ${accentColor}` }}>
-            ❄️
+          <div className="mb-2 flex justify-center" style={{ color: accentColor }}>
+            <Snowflake size={20} />
           </div>
           <div className="text-[10px] font-mono tracking-[0.38em] text-white/55 uppercase">
             <DecryptedText text="WINTER SOLSTICE · 2026" />
@@ -866,8 +882,8 @@ export default function InteractiveStoryIntro({
             {/* Gender Selector for Doodle Character */}
             <div className="flex items-center justify-center gap-3">
               {[
-                { id: 'female', label: '女生 ♀' },
-                { id: 'male', label: '男生 ♂' },
+                { id: 'female', label: '女生' },
+                { id: 'male', label: '男生' },
               ].map((opt) => {
                 const active = gender === opt.id;
                 return (
@@ -892,7 +908,7 @@ export default function InteractiveStoryIntro({
 
             <div className="flex justify-center pt-1">
               <StarBorder type="submit" color={accentColor} speed="3.4s">
-                <span className="px-2 py-0.5 text-xs">确认开启 ✨</span>
+                <span className="px-2 py-0.5 text-xs">确认开启</span>
               </StarBorder>
             </div>
           </form>
@@ -906,7 +922,7 @@ export default function InteractiveStoryIntro({
             <ShinyText text="BRING US TOGETHER" speed={3.2} />
           </div>
           <h3 className="mt-2.5 text-base font-medium tracking-wide text-white/95 sm:text-xl">
-            {herName}，把左边的小人拖到「{senderName}」身边牵起手吧 ✨
+            {herName}，把左边的小人拖到「{senderName}」身边牵起手吧
           </h3>
           <p className="mt-1.5 text-xs text-white/50">（按住左侧小人向右拖动，或轻点右侧小人靠近）</p>
         </div>
