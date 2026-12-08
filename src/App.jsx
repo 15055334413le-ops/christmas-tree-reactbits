@@ -21,6 +21,7 @@ import {
 import ClickSpark from './components/ClickSpark';
 import Dock from './components/Dock';
 import FestiveCornerGarland from './components/FestiveCornerGarland';
+import FoggedWindowScene from './components/FoggedWindowScene';
 import HandGestureController from './components/HandGestureController';
 import InteractiveStoryIntro from './components/InteractiveStoryIntro';
 import PlayfulChristmasNote from './components/PlayfulChristmasNote';
@@ -106,6 +107,7 @@ export default function App() {
   const [snowTrigger, setSnowTrigger] = useState(0);
   const [introKey, setIntroKey] = useState(0);
   const [prologueActive, setPrologueActive] = useState(true);
+  const [windowFogActive, setWindowFogActive] = useState(false);
   const [hudVisible, setHudVisible] = useState(false);
   const [toast, setToast] = useState(null);
 
@@ -419,6 +421,7 @@ export default function App() {
           setNoteOpen(false);
           setNoteShownOnce(false);
           setHudVisible(false);
+          setWindowFogActive(false);
           setPrologueActive(true);
           setIntroKey((k) => k + 1);
         },
@@ -443,7 +446,7 @@ export default function App() {
           speed={isMusicPlaying ? 0.58 : 0.42}
         />
 
-        {/* Part 1 & 2: Interactive Name Invitation + Dual-Star Merge Ritual */}
+        {/* Part 1 & 2: Interactive Name Shatter + Gendered Doodles + Envelope Exit */}
         <InteractiveStoryIntro
           triggerKey={introKey}
           accentColor={theme.accent}
@@ -452,11 +455,21 @@ export default function App() {
           giftMsg={urlParams.msg}
           onComplete={(enteredName) => {
             setHerName(enteredName);
+            setWindowFogActive(true);
+          }}
+        />
+
+        {/* Part 3: Steamy Glass Window wiping out "To {herName}" with lower-edge water droplets */}
+        <FoggedWindowScene
+          active={windowFogActive}
+          herName={herName}
+          onComplete={() => {
+            setWindowFogActive(false);
             setPrologueActive(false);
           }}
         />
 
-        {/* Part 3: Fullscreen 3D WebGL HDR Christmas Tree */}
+        {/* Part 4: Fullscreen 3D WebGL HDR Christmas Tree */}
         <div className="relative z-10 h-full w-full mix-blend-screen">
           <ThreeChristmasTree
             theme={theme}
