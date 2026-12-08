@@ -66,7 +66,7 @@ export default function App() {
   const [herName, setHerName] = useState(urlParams.to || '');
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteShownOnce, setNoteShownOnce] = useState(false);
-  const [heartMode, setHeartMode] = useState(false);
+  const [wideShotSignal, setWideShotSignal] = useState(0);
 
   const [themeKey, setThemeKey] = useState(() =>
     urlParams.theme && THEMES[urlParams.theme] ? urlParams.theme : 'champagne'
@@ -405,7 +405,7 @@ export default function App() {
         id: 'note',
         label: '圣诞小纸条',
         icon: <Heart size={18} />,
-        active: noteOpen || heartMode,
+        active: noteOpen,
         activeColor: '#fb7185',
         onClick: () => setNoteOpen((o) => !o),
       },
@@ -416,7 +416,6 @@ export default function App() {
         active: false,
         onClick: () => {
           setMode('tree');
-          setHeartMode(false);
           setNoteOpen(false);
           setNoteShownOnce(false);
           setHudVisible(false);
@@ -425,7 +424,7 @@ export default function App() {
         },
       },
     ],
-    [mode, theme, bgStyleIdx, isMusicPlaying, carolIdx, micActive, isWishOpen, gestureEnabled, noteOpen, heartMode]
+    [mode, theme, bgStyleIdx, isMusicPlaying, carolIdx, micActive, isWishOpen, gestureEnabled, noteOpen]
   );
 
   return (
@@ -470,7 +469,7 @@ export default function App() {
             focusWishId={focusWishId}
             snowTrigger={snowTrigger}
             goldSnow={goldSnow}
-            heartMode={heartMode}
+            wideShotSignal={wideShotSignal}
             audioEnergyRef={audioEnergyRef}
             gestureRef={gestureRef}
             onIntroComplete={() => {
@@ -505,7 +504,7 @@ export default function App() {
           onAccept={() => {
             setNoteOpen(false);
             setMode('tree');
-            setHeartMode(true);
+            setWideShotSignal((s) => s + 1);
             playStarBurst();
             setBurstSignal((s) => s + 1);
             const loveId = `love-${Date.now()}`;
@@ -519,7 +518,6 @@ export default function App() {
               },
             ]);
             setToast(`${herName || '你'}，约定好了一起看雪`);
-            setTimeout(() => setHeartMode(false), 5000);
           }}
         />
 

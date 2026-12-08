@@ -175,6 +175,7 @@ export default function ThreeChristmasTree({
   snowTrigger = 0,
   goldSnow = false,
   heartMode = false,
+  wideShotSignal = 0,
   audioEnergyRef,
   gestureRef,
   onIntroComplete,
@@ -201,6 +202,7 @@ export default function ThreeChristmasTree({
     introPaused,
     focusTarget: null,
     focusUntil: 0,
+    wideShotUntil: 0,
     triggerFireworks: false,
     theme,
     wishes,
@@ -234,6 +236,14 @@ export default function ThreeChristmasTree({
       controlsDataRef.current.snowBoost = 1.0;
     }
   }, [snowTrigger]);
+
+  useEffect(() => {
+    if (wideShotSignal > 0) {
+      controlsDataRef.current.focusUntil = 0;
+      controlsDataRef.current.wideShotUntil = performance.now() + 2600;
+      controlsDataRef.current.triggerFireworks = true;
+    }
+  }, [wideShotSignal]);
 
   useEffect(() => {
     if (introSignal > 0) {
@@ -1256,8 +1266,18 @@ export default function ThreeChristmasTree({
         m.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.15);
       }
 
-      // Smooth camera focus on clicked ornament/gift or Wish Drawer selection
-      if (data.introDone && data.focusTarget && performance.now() < data.focusUntil) {
+      // Smooth camera focus OR panoramic wide-shot zoom-out
+      const nowMs = performance.now();
+      if (data.introDone && nowMs < data.wideShotUntil) {
+        const wideTarget = new THREE.Vector3(0, 0.25, 0);
+        controls.target.lerp(wideTarget, 0.05);
+        const dir = camera.position.clone().sub(controls.target).normalize();
+        const curDist = camera.position.distanceTo(controls.target);
+        const targetWideDist = isPortrait ? 14.9 : 12.1;
+        const nextDist = THREE.MathUtils.lerp(curDist, targetWideDist, 0.045);
+        camera.position.copy(controls.target).addScaledVector(dir, nextDist);
+        camera.position.y = THREE.MathUtils.lerp(camera.position.y, isPortrait ? 2.8 : 2.35, 0.04);
+      } else if (data.introDone && data.focusTarget && nowMs < data.focusUntil) {
         controls.target.lerp(data.focusTarget, 0.06);
         const dir = camera.position.clone().sub(controls.target).normalize();
         const curDist = camera.position.distanceTo(controls.target);
