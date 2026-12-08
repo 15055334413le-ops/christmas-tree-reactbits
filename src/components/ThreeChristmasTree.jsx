@@ -266,17 +266,20 @@ export default function ThreeChristmasTree({
     const scene = new THREE.Scene();
     scene.fog = new THREE.FogExp2(theme.bgHex, 0.026);
 
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
-    camera.position.set(0, 1.4, 10.8);
+    const isPortrait = width / height < 0.85;
+    const heroDist = isPortrait ? 14.2 : 10.8;
+
+    const camera = new THREE.PerspectiveCamera(isPortrait ? 46 : 42, width / height, 0.1, 100);
+    camera.position.set(0, 1.4, heroDist);
 
     const renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: !isPortrait,
       powerPreference: 'high-performance',
       alpha: true,
       preserveDrawingBuffer: true,
     });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isPortrait ? 1.5 : 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.06;
     container.appendChild(renderer.domElement);
@@ -758,8 +761,8 @@ export default function ThreeChristmasTree({
       orbitalRings.push({ mesh: rMesh, mat: rMat, geo: rGeo });
     });
 
-    // 3D Crystalline & Bokeh Snowfall (2,200 flakes)
-    const SNOW_COUNT = 2200;
+    // 3D Crystalline & Bokeh Snowfall (adaptive for mobile)
+    const SNOW_COUNT = isMobile ? 1100 : 2200;
     const snowPositions = new Float32Array(SNOW_COUNT * 3);
     const snowSpeeds = new Float32Array(SNOW_COUNT);
     const snowPhases = new Float32Array(SNOW_COUNT);
@@ -1076,7 +1079,7 @@ export default function ThreeChristmasTree({
         const swoopT = Math.min(1, data.introTime / 3.0);
         const swoopEase = 1 - Math.pow(1 - swoopT, 3);
         const angle = (1 - swoopEase) * Math.PI * 0.75;
-        const radius = THREE.MathUtils.lerp(15.5, 10.8, swoopEase);
+        const radius = THREE.MathUtils.lerp(heroDist + 4.5, heroDist, swoopEase);
         const camY = THREE.MathUtils.lerp(5.2, 1.4, swoopEase);
         camera.position.set(Math.sin(angle) * radius, camY, Math.cos(angle) * radius);
         camera.lookAt(0, THREE.MathUtils.lerp(2.4, 0.35, swoopEase), 0);

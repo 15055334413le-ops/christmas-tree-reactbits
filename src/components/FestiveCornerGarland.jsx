@@ -21,11 +21,9 @@ export default function FestiveCornerGarland({ accentColor = '#f5c451', beatPuls
 
   const renderCorner = (mirrored) => (
     <svg
-      width="290"
-      height="92"
       viewBox="0 0 290 92"
       fill="none"
-      className={`pointer-events-none fixed top-0 z-20 opacity-90 ${
+      className={`pointer-events-none fixed top-0 z-20 h-auto w-36 opacity-85 sm:w-[290px] sm:opacity-90 ${
         mirrored ? 'right-0 -scale-x-100' : 'left-0'
       }`}
     >

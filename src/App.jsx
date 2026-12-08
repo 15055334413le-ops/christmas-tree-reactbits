@@ -432,7 +432,7 @@ export default function App() {
   return (
     <ClickSpark sparkColor={theme.accent} sparkRadius={24} sparkCount={8} sparkSize={9}>
       <div
-        className="relative h-screen w-screen overflow-hidden transition-colors duration-700"
+        className="relative h-[100dvh] w-screen overflow-hidden transition-colors duration-700"
         style={{ backgroundColor: theme.bgHex }}
       >
         {/* Dual-Layer Interactive Background (Aurora / Prism / Cosmos + Bokeh + Stars + Meteors) */}
@@ -591,7 +591,7 @@ export default function App() {
         {/* Liquid Glass Wish Constellation Drawer */}
         {wishDrawerOpen && !focusMode && (
           <aside
-            className="fixed right-6 top-28 z-40 w-72 overflow-hidden rounded-2xl border border-white/20 p-4 shadow-2xl"
+            className="fixed right-4 top-24 z-40 w-[calc(100vw-2rem)] max-w-xs overflow-hidden rounded-2xl border border-white/20 p-4 shadow-2xl sm:right-6 sm:top-28 sm:w-72"
             style={{
               background:
                 'linear-gradient(135deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.04) 100%)',
@@ -694,7 +694,7 @@ export default function App() {
                 value={wishInput}
                 onChange={(e) => setWishInput(e.target.value)}
                 placeholder="写下一句心愿，化作树梢星辰..."
-                className="flex-1 bg-transparent px-2 py-1.5 text-xs text-white placeholder-white/45 outline-none"
+                className="flex-1 bg-transparent px-2 py-1.5 text-base text-white placeholder-white/45 outline-none sm:text-xs"
               />
               <StarBorder type="submit" color={theme.accent} speed="3.5s">
                 <span>挂上树梢</span>
@@ -764,10 +764,10 @@ export default function App() {
           }}
         />
 
-        {/* Bottom Floating Dock */}
+        {/* Bottom Floating Dock (safe-area aware on iPhone / Android) */}
         {!focusMode && (
           <div
-            className="pointer-events-auto fixed bottom-6 left-1/2 z-30 -translate-x-1/2 transition-all duration-1000"
+            className="pointer-events-auto fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 -translate-x-1/2 transition-all duration-1000 sm:bottom-6"
             style={{
               opacity: hudVisible ? 1 : 0,
               transform: hudVisible ? 'translateY(0px)' : 'translateY(24px)',

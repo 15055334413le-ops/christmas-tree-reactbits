@@ -301,7 +301,7 @@ export default function HandGestureController({
 
   return (
     <div
-      className="fixed bottom-24 right-5 z-40 w-68 overflow-hidden rounded-2xl border border-white/20 shadow-2xl"
+      className="fixed bottom-24 right-3 z-40 w-56 overflow-hidden rounded-2xl border border-white/20 shadow-2xl sm:right-5 sm:w-68"
       style={{
         background:
           'linear-gradient(135deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.04) 100%)',

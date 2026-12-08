@@ -31,8 +31,9 @@ export default function PlayfulChristmasNote({
   const handleDodge = () => {
     playChime(dodgeCount + 1, 0.08);
     setDodgeCount((c) => c + 1);
-    const rx = (Math.random() - 0.5) * 210;
-    const ry = (Math.random() - 0.5) * 110;
+    const isNarrow = typeof window !== 'undefined' && window.innerWidth < 500;
+    const rx = (Math.random() - 0.5) * (isNarrow ? 115 : 210);
+    const ry = (Math.random() - 0.5) * (isNarrow ? 75 : 110);
     setDodgePos({ x: rx, y: ry });
   };
 

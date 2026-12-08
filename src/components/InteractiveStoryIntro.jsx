@@ -59,11 +59,12 @@ export default function InteractiveStoryIntro({
     const initStarPositions = () => {
       const w = window.innerWidth;
       const h = window.innerHeight;
+      const narrow = w < 640;
       if (!dragRef.current.dragging && !dragRef.current.fused) {
-        dragRef.current.herX = w * 0.3;
-        dragRef.current.herY = h * 0.52;
-        dragRef.current.meX = w * 0.7;
-        dragRef.current.meY = h * 0.52;
+        dragRef.current.herX = w * (narrow ? 0.24 : 0.3);
+        dragRef.current.herY = h * 0.54;
+        dragRef.current.meX = w * (narrow ? 0.76 : 0.7);
+        dragRef.current.meY = h * 0.54;
       }
     };
 
@@ -127,10 +128,10 @@ export default function InteractiveStoryIntro({
       if (stageRef.current !== 'merge' || dragRef.current.fused) return;
       const dHer = Math.hypot(e.clientX - dragRef.current.herX, e.clientY - dragRef.current.herY);
       const dMe = Math.hypot(e.clientX - dragRef.current.meX, e.clientY - dragRef.current.meY);
-      if (dHer < 64) {
+      if (dHer < 76) {
         dragRef.current.dragging = true;
         playChime(2, 0.08);
-      } else if (dMe < 64) {
+      } else if (dMe < 76) {
         // Clicking the target star gently pulls her star closer for accessibility
         dragRef.current.herX += (dragRef.current.meX - dragRef.current.herX) * 0.45;
         dragRef.current.herY += (dragRef.current.meY - dragRef.current.herY) * 0.45;
@@ -424,7 +425,7 @@ export default function InteractiveStoryIntro({
                 if (hint) setHint('');
               }}
               placeholder="请问怎么称呼你？"
-              className="w-full rounded-2xl border border-white/18 bg-white/[0.06] px-4 py-3 text-center text-sm text-white placeholder-white/40 outline-none transition focus:border-white/40 focus:bg-white/[0.1]"
+              className="w-full rounded-2xl border border-white/18 bg-white/[0.06] px-4 py-3 text-center text-base text-white placeholder-white/40 outline-none transition focus:border-white/40 focus:bg-white/[0.1] sm:text-sm"
             />
             {hint && <div className="text-xs text-amber-200/90">{hint}</div>}
 
