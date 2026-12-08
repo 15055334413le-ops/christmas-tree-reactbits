@@ -324,10 +324,14 @@ export default function ThreeChristmasTree({
     coolRim.position.set(-3.5, 2.0, -3.0);
     scene.add(coolRim);
 
-    // Adaptive particle density: 32,000 on desktop, 16,000 on mobile/small screens
+    // Botanically sculpted ultra-detailed particle Christmas tree (46k desktop / 22k mobile)
     const isMobile = width < 768;
-    const PARTICLE_COUNT = isMobile ? 16000 : 32000;
-    const FOLIAGE_SPLIT = isMobile ? 13900 : 27800;
+    const PARTICLE_COUNT = isMobile ? 22000 : 46000;
+    const TRUNK_COUNT = isMobile ? 700 : 1400;
+    const FOLIAGE_COUNT = isMobile ? 16200 : 34000;
+    const SNOW_DUST_COUNT = isMobile ? 2200 : 4600;
+    const FOLIAGE_SPLIT = TRUNK_COUNT + FOLIAGE_COUNT + SNOW_DUST_COUNT;
+
     const positions = new Float32Array(PARTICLE_COUNT * 3);
     const galaxyPos = new Float32Array(PARTICLE_COUNT * 3);
     const heartPos = new Float32Array(PARTICLE_COUNT * 3);
@@ -335,70 +339,138 @@ export default function ThreeChristmasTree({
     const sizes = new Float32Array(PARTICLE_COUNT);
     const phases = new Float32Array(PARTICLE_COUNT);
     const isLight = new Float32Array(PARTICLE_COUNT);
+    const particleRole = new Uint8Array(PARTICLE_COUNT); // 0=trunk, 1=foliage, 2=snowDust, 3=garland/light
 
+    const colShadow = new THREE.Color('#041b13');
     const colCore = new THREE.Color(theme.pineCore);
     const colTip = new THREE.Color(theme.pineTip);
     const colGold = new THREE.Color(theme.goldLight);
     const colWarm = new THREE.Color(theme.warmWhite);
+    const colBark = new THREE.Color('#3b2314');
+    const colSnowWhite = new THREE.Color('#ffffff');
+
+    // Pre-generate 13 phyllotactic branch whorls (real Norway Spruce / Fraser Fir architecture)
+    const WHORLS = 13;
+    const branches = [];
+    const GOLDEN_ANGLE = 2.39996323;
+    for (let w = 0; w < WHORLS; w++) {
+      const wt = w / (WHORLS - 1); // 0 crown -> 1 base
+      const yWhorl = 2.95 - wt * 5.45;
+      const limbCount = Math.round(4 + wt * 8);
+      const maxLimbLen = (0.28 + Math.pow(wt, 0.88) * 2.65) * (0.92 + Math.sin(wt * Math.PI * 3) * 0.08);
+      const whorlOffset = w * GOLDEN_ANGLE;
+
+      for (let b = 0; b < limbCount; b++) {
+        const angle = whorlOffset + (b / limbCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.22;
+        const len = maxLimbLen * (0.86 + Math.random() * 0.24);
+        branches.push({ wt, yWhorl, angle, len });
+      }
+    }
 
     for (let i = 0; i < PARTICLE_COUNT; i++) {
       const i3 = i * 3;
-      const isGarland = i >= FOLIAGE_SPLIT;
-      const t = isGarland
-        ? (i - FOLIAGE_SPLIT) / (PARTICLE_COUNT - FOLIAGE_SPLIT)
-        : Math.pow(i / FOLIAGE_SPLIT, 0.92);
+      let x = 0;
+      let y = 0;
+      let z = 0;
+      let tNorm = 0.5;
 
-      // Vertical range: -2.65 (base) to +3.1 (apex)
-      const yBase = 3.08 - t * 5.75;
+      if (i < TRUNK_COUNT) {
+        // Layer 1: Tapered bark trunk core
+        const u = i / TRUNK_COUNT;
+        tNorm = u;
+        y = 2.4 - u * 5.25;
+        const trunkR = 0.035 + Math.pow(u, 1.2) * 0.22;
+        const ang = Math.random() * Math.PI * 2;
+        x = Math.cos(ang) * trunkR * (0.7 + Math.random() * 0.3);
+        z = Math.sin(ang) * trunkR * (0.7 + Math.random() * 0.3);
+        const bc = colBark.clone().multiplyScalar(0.75 + Math.random() * 0.35);
+        colors[i3] = bc.r;
+        colors[i3 + 1] = bc.g;
+        colors[i3 + 2] = bc.b;
+        sizes[i] = 0.16 + Math.random() * 0.08;
+        isLight[i] = 0.0;
+        particleRole[i] = 0;
+      } else if (i < TRUNK_COUNT + FOLIAGE_COUNT) {
+        // Layer 2: Feathered phyllotactic pine boughs with upswept fir tips & lateral twigs
+        const br = branches[i % branches.length];
+        tNorm = br.wt;
+        const s = Math.pow(Math.random(), 0.72); // 0 at trunk -> 1 at branch tip
+        const lateralSide = Math.random() < 0.5 ? -1 : 1;
+        const twigSpread = (1 - s * 0.45) * (0.14 + br.len * 0.18) * Math.random();
+        const twigAngle = br.angle + lateralSide * 0.52;
 
-      // Sculpted tiered boughs (9 dense whorls)
-      const tier = Math.sin(t * Math.PI * 9.0);
-      const coneR = Math.pow(t, 0.85) * 2.75;
+        // Catenary droop in middle + graceful upswept spruce tip
+        const droop = -0.34 * s * (1 - s * 0.42) * (0.4 + br.wt * 0.8) + Math.pow(s, 3.0) * 0.18;
+        const radial = s * br.len;
+        x = Math.cos(br.angle) * radial + Math.cos(twigAngle) * twigSpread;
+        z = Math.sin(br.angle) * radial + Math.sin(twigAngle) * twigSpread;
+        y = br.yWhorl + droop + (Math.random() - 0.5) * (0.12 + (1 - s) * 0.08);
 
-      let x, y, z;
-      if (isGarland) {
-        const spiralTurns = 7.5;
-        const strand = i % 2;
+        // Inner micro-lights tucked inside boughs (3.2%)
+        if (Math.random() < 0.032 && s > 0.35) {
+          const c = Math.random() < 0.48 ? colWarm : colGold;
+          colors[i3] = c.r;
+          colors[i3 + 1] = c.g;
+          colors[i3 + 2] = c.b;
+          sizes[i] = 0.28;
+          isLight[i] = 1.0;
+          particleRole[i] = 3;
+        } else {
+          // Ambient occlusion: dark core -> rich spruce mid -> bright frosted tip
+          const c =
+            s < 0.35
+              ? colShadow.clone().lerp(colCore, s / 0.35)
+              : colCore.clone().lerp(colTip, (s - 0.35) / 0.65);
+          colors[i3] = c.r;
+          colors[i3 + 1] = c.g;
+          colors[i3 + 2] = c.b;
+          sizes[i] = 0.15 + Math.random() * 0.16;
+          isLight[i] = 0.0;
+          particleRole[i] = 1;
+        }
+      } else if (i < FOLIAGE_SPLIT) {
+        // Layer 3: Pure white snow dusted on the UPPER surface of outer pine boughs
+        const br = branches[i % branches.length];
+        tNorm = br.wt;
+        const s = 0.42 + Math.random() * 0.58;
+        const lateral = (Math.random() - 0.5) * (0.1 + br.len * 0.14);
+        const perpAng = br.angle + Math.PI * 0.5;
+        const droop = -0.34 * s * (1 - s * 0.42) * (0.4 + br.wt * 0.8) + Math.pow(s, 3.0) * 0.18;
+        const radial = s * br.len;
+        x = Math.cos(br.angle) * radial + Math.cos(perpAng) * lateral;
+        z = Math.sin(br.angle) * radial + Math.sin(perpAng) * lateral;
+        y = br.yWhorl + droop + 0.07 + Math.random() * 0.05;
+
+        colors[i3] = colSnowWhite.r;
+        colors[i3 + 1] = colSnowWhite.g;
+        colors[i3 + 2] = colSnowWhite.b;
+        sizes[i] = 0.15 + Math.random() * 0.14;
+        isLight[i] = 0.0;
+        particleRole[i] = 2;
+      } else {
+        // Layer 4: Draped Catenary Fairy-Light Garlands (natural scalloped sag between boughs)
+        const gIdx = i - FOLIAGE_SPLIT;
+        const gTotal = PARTICLE_COUNT - FOLIAGE_SPLIT;
+        const t = gIdx / gTotal;
+        tNorm = t;
+        const strand = gIdx % 2;
+        const spiralTurns = 8.0;
         const angle = t * Math.PI * 2 * spiralTurns + strand * Math.PI;
-        const r = coneR + 0.09 + (Math.random() - 0.5) * 0.14;
+        const coneR = 0.25 + Math.pow(t, 0.88) * 2.68;
+        const scallopSag = -Math.abs(Math.sin(angle * 3.5)) * 0.14 * (0.3 + t * 0.7);
+        const r = coneR + 0.06 + (Math.random() - 0.5) * 0.08;
+
         x = Math.cos(angle) * r;
         z = Math.sin(angle) * r;
-        y = yBase + (Math.random() - 0.5) * 0.09;
+        y = 2.98 - t * 5.55 + scallopSag + (Math.random() - 0.5) * 0.05;
 
-        const c = i % 3 === 0 ? colWarm : colGold;
+        const c = gIdx % 3 === 0 ? colWarm : colGold;
         colors[i3] = c.r;
         colors[i3 + 1] = c.g;
         colors[i3 + 2] = c.b;
-        sizes[i] = i % 6 === 0 ? 0.36 : 0.22;
+        sizes[i] = gIdx % 7 === 0 ? 0.34 : 0.2;
         isLight[i] = 1.0;
-      } else {
-        const angle = Math.random() * Math.PI * 2;
-        const radialFill = 0.12 + 0.88 * Math.pow(Math.random(), 0.48);
-        const branchFlare = Math.max(0, tier) * 0.26 * t;
-        const r = (coneR + branchFlare) * radialFill;
-        // Natural pine branch droop toward tips
-        const droop = -0.2 * radialFill * t;
-
-        x = Math.cos(angle) * r;
-        z = Math.sin(angle) * r;
-        y = yBase + droop + (Math.random() - 0.5) * 0.18;
-
-        const isMicroLed = Math.random() < 0.045;
-        if (isMicroLed) {
-          const c = Math.random() < 0.45 ? colWarm : colGold;
-          colors[i3] = c.r;
-          colors[i3 + 1] = c.g;
-          colors[i3 + 2] = c.b;
-          sizes[i] = 0.3;
-          isLight[i] = 1.0;
-        } else {
-          const c = colCore.clone().lerp(colTip, radialFill * 0.88 + Math.random() * 0.12);
-          colors[i3] = c.r;
-          colors[i3 + 1] = c.g;
-          colors[i3 + 2] = c.b;
-          sizes[i] = 0.21 + Math.random() * 0.19;
-          isLight[i] = 0.0;
-        }
+        particleRole[i] = 3;
       }
 
       positions[i3] = x;
@@ -407,8 +479,8 @@ export default function ThreeChristmasTree({
 
       // Galaxy / Nebula roaming target (wider 3D volume)
       const arm = i % 3;
-      const gAngle = t * Math.PI * 4.5 + (arm * Math.PI * 2) / 3 + (Math.random() - 0.5) * 0.75;
-      const gRadius = 0.4 + t * 5.8;
+      const gAngle = tNorm * Math.PI * 4.5 + (arm * Math.PI * 2) / 3 + (Math.random() - 0.5) * 0.75;
+      const gRadius = 0.4 + tNorm * 5.8;
       galaxyPos[i3] = Math.cos(gAngle) * gRadius;
       galaxyPos[i3 + 1] = 0.4 + (Math.random() - 0.5) * 2.8;
       galaxyPos[i3 + 2] = Math.sin(gAngle) * gRadius;
@@ -1030,12 +1102,10 @@ export default function ThreeChristmasTree({
           const cWarm = new THREE.Color(data.theme.warmWhite);
           const colAttr = treeGeo.getAttribute('aColor');
           for (let i = 0; i < PARTICLE_COUNT; i++) {
-            const isGarland = i >= FOLIAGE_SPLIT;
-            if (isGarland) {
+            const role = particleRole[i];
+            if (role === 0 || role === 2) continue; // Keep bark trunk & white snow dust natural
+            if (role === 3) {
               const c = i % 3 === 0 ? cWarm : cGold;
-              colAttr.setXYZ(i, c.r, c.g, c.b);
-            } else if (isLight[i] > 0.5) {
-              const c = i % 2 === 0 ? cGold : cWarm;
               colAttr.setXYZ(i, c.r, c.g, c.b);
             } else {
               const c = cCore.clone().lerp(cTip, ((i * 17) % 100) / 100);
