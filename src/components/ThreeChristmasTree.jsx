@@ -130,8 +130,8 @@ const SNOW_VERTEX_SHADER = `
     vec3 pos = position;
     float speedMult = 1.0 + uSnowBoost * 2.8;
     pos.y = mod(pos.y - uTime * aSpeed * speedMult + 7.0, 14.0) - 6.0;
-    pos.x += sin(uTime * (0.55 + uSnowBoost * 1.4) + aPhase) * (0.65 + uSnowBoost * 1.1);
-    pos.z += cos(uTime * (0.4 + uSnowBoost * 1.2) + aPhase) * (0.55 + uSnowBoost * 1.0);
+    pos.x += sin(uTime * (0.32 + uSnowBoost * 1.4) + aPhase) * (0.55 + uSnowBoost * 1.1);
+    pos.z += cos(uTime * (0.26 + uSnowBoost * 1.2) + aPhase) * (0.45 + uSnowBoost * 1.0);
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mvPosition;
@@ -617,7 +617,7 @@ export default function ThreeChristmasTree({
       snowPositions[i * 3] = (Math.random() - 0.5) * 22;
       snowPositions[i * 3 + 1] = Math.random() * 14 - 6;
       snowPositions[i * 3 + 2] = (Math.random() - 0.5) * 20;
-      snowSpeeds[i] = 0.35 + Math.random() * 0.75;
+      snowSpeeds[i] = 0.12 + Math.random() * 0.24;
       snowPhases[i] = Math.random() * Math.PI * 2;
       snowSizes[i] = 0.18 + Math.random() * 0.36;
     }

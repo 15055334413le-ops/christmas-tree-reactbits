@@ -259,7 +259,7 @@ export default function InteractiveStoryIntro({
       x: Math.random() * window.innerWidth,
       y: Math.random() * window.innerHeight,
       r: 0.7 + Math.random() * 1.5,
-      vy: 0.25 + Math.random() * 0.45,
+      vy: 0.12 + Math.random() * 0.22,
       phase: Math.random() * Math.PI * 2,
     }));
 
