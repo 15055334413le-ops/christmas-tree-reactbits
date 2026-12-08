@@ -1291,6 +1291,8 @@ export default function ThreeChristmasTree({
       }
 
       controls.update();
+      // Keep falling snow aligned with camera azimuth so snow falls naturally instead of orbiting the tree
+      snowPoints.rotation.y = controls.getAzimuthalAngle();
       composer.render();
       raf = requestAnimationFrame(animate);
     };
