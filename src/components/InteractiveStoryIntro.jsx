@@ -1004,19 +1004,6 @@ export default function InteractiveStoryIntro({
           <p className="mt-1.5 text-xs text-white/50">（按住左侧小人向右拖动，或轻点右侧小人靠近）</p>
         </div>
       )}
-
-      {/* Skip button */}
-      <button
-        type="button"
-        onClick={() => {
-          const finalName = nameInput.trim() || herName || '你';
-          onComplete?.(finalName);
-          setPhase('done');
-        }}
-        className="fixed bottom-8 right-8 z-20 cursor-pointer rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-[11px] font-mono tracking-widest text-white/60 backdrop-blur-md transition hover:border-white/30 hover:text-white"
-      >
-        SKIP →
-      </button>
     </div>
   );
 }
