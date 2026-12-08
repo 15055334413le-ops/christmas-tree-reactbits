@@ -68,6 +68,61 @@ export default function Dock({ items }) {
             '0 20px 50px rgba(0, 0, 0, 0.48), inset 0 1px 1px rgba(255, 255, 255, 0.45), inset 0 -1px 1px rgba(255, 255, 255, 0.1)',
         }}
       >
+        {/* Thin Frosted Snow Cap & Festive Holly Accent along the top edge */}
+        <svg
+          aria-hidden
+          viewBox="0 0 420 18"
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute -top-[5px] left-5 right-5 h-[14px] w-[calc(100%-2.5rem)]"
+          style={{ filter: 'drop-shadow(0 2px 4px rgba(200, 230, 255, 0.35))' }}
+        >
+          <defs>
+            <linearGradient id="dockSnowGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.92" />
+              <stop offset="65%" stopColor="#e2f0ff" stopOpacity="0.72" />
+              <stop offset="100%" stopColor="#bae6fd" stopOpacity="0.15" />
+            </linearGradient>
+          </defs>
+          {/* Undulating thin snow drift covering the top rim */}
+          <path
+            d="M 2 7 Q 24 1 52 5 T 108 4 Q 142 0 178 5 T 242 3 Q 278 0 315 5 T 372 4 Q 396 1 418 7 Q 408 11 392 9 Q 375 13 356 8 Q 332 10 310 12 Q 288 8 265 10 Q 238 14 215 8 Q 186 11 160 12 Q 134 8 108 11 Q 82 13 58 8 Q 32 11 14 9 Z"
+            fill="url(#dockSnowGrad)"
+          />
+          {/* Subtle ice-crystal glints */}
+          <circle cx="96" cy="4.5" r="1.1" fill="#ffffff" opacity="0.95" />
+          <circle cx="226" cy="3.8" r="1.2" fill="#ffffff" opacity="0.9" />
+          <circle cx="334" cy="4.8" r="1.0" fill="#ffffff" opacity="0.88" />
+        </svg>
+
+        {/* Left Tiny Holly Leaf & Berries Sprig */}
+        <svg
+          aria-hidden
+          width="24"
+          height="16"
+          viewBox="0 0 24 16"
+          className="pointer-events-none absolute -top-2 left-4"
+        >
+          <path d="M 10 9 Q 4 4 2 9 Q 6 12 10 9 Z" fill="#10b981" opacity="0.9" />
+          <path d="M 12 8 Q 18 2 21 7 Q 16 11 12 8 Z" fill="#059669" opacity="0.9" />
+          <circle cx="9.5" cy="9.5" r="2.1" fill="#e11d48" />
+          <circle cx="13" cy="9.2" r="2.1" fill="#be123c" />
+          <circle cx="11.2" cy="7.2" r="1.9" fill="#fb7185" />
+        </svg>
+
+        {/* Right Tiny Golden Snowflake Sparkle */}
+        <svg
+          aria-hidden
+          width="16"
+          height="16"
+          viewBox="0 0 16 16"
+          className="pointer-events-none absolute -top-2 right-5 opacity-90"
+        >
+          <path
+            d="M8 1 L9.2 6.5 L15 8 L9.2 9.5 L8 15 L6.8 9.5 L1 8 L6.8 6.5 Z"
+            fill="#fef08a"
+          />
+        </svg>
+
         {items.map((item, idx) => (
           <DockItem
             key={item.id}
