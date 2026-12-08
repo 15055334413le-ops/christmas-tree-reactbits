@@ -101,6 +101,66 @@ export function playStarBurst() {
   });
 }
 
+// Gentle filtered-noise fingertip wipe on steamy glass
+export function playGlassWipe(duration = 1.6) {
+  const ctx = getCtx();
+  if (!ctx || !reverbBus) return;
+  const sampleRate = ctx.sampleRate;
+  const length = Math.floor(sampleRate * duration);
+  const buffer = ctx.createBuffer(1, length, sampleRate);
+  const data = buffer.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < length; i++) {
+    const white = Math.random() * 2 - 1;
+    last = (last + 0.04 * white) / 1.04; // soft pink-ish noise
+    data[i] = last * 1.4;
+  }
+
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(950, ctx.currentTime);
+  filter.frequency.linearRampToValueAtTime(1450, ctx.currentTime + duration * 0.6);
+  filter.Q.value = 1.8;
+
+  const gain = ctx.createGain();
+  const now = ctx.currentTime;
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(0.045, now + 0.25);
+  gain.gain.linearRampToValueAtTime(0.032, now + duration * 0.75);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  src.start(now);
+  src.stop(now + duration + 0.05);
+}
+
+// Delicate water droplet blip
+export function playWaterDrop() {
+  const ctx = getCtx();
+  if (!ctx || !reverbBus) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+  const base = 780 + Math.random() * 320;
+  osc.frequency.setValueAtTime(base, now);
+  osc.frequency.exponentialRampToValueAtTime(base * 1.65, now + 0.085);
+
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.exponentialRampToValueAtTime(0.045, now + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+
+  osc.connect(gain);
+  gain.connect(reverbBus);
+  osc.start(now);
+  osc.stop(now + 0.16);
+}
+
 export const CAROLS = [
   {
     id: 'jingle',

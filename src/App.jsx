@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
   Eye,
@@ -22,12 +22,13 @@ import ClickSpark from './components/ClickSpark';
 import Dock from './components/Dock';
 import FestiveCornerGarland from './components/FestiveCornerGarland';
 import FoggedWindowScene from './components/FoggedWindowScene';
-import HandGestureController from './components/HandGestureController';
 import InteractiveStoryIntro from './components/InteractiveStoryIntro';
 import PlayfulChristmasNote from './components/PlayfulChristmasNote';
 import StarBorder from './components/StarBorder';
 import ThreeChristmasTree from './components/ThreeChristmasTree';
 import WinterSkyShader from './components/WinterSkyShader';
+
+const HandGestureController = lazy(() => import('./components/HandGestureController'));
 import { INITIAL_WISHES, THEMES } from './themes';
 import {
   CAROLS,
@@ -466,6 +467,11 @@ export default function App() {
           onComplete={() => {
             setWindowFogActive(false);
             setPrologueActive(false);
+            if (!isMusicPlaying && musicRef.current) {
+              musicRef.current.setTrack(carolIdx);
+              musicRef.current.start();
+              setIsMusicPlaying(true);
+            }
           }}
         />
 
@@ -738,44 +744,48 @@ export default function App() {
           />
         )}
 
-        {/* Webcam Hand Gesture Controller */}
-        <HandGestureController
-          enabled={gestureEnabled && !focusMode}
-          accentColor={theme.accent}
-          onClose={() => {
-            setGestureEnabled(false);
-            setHandOrb(null);
-          }}
-          onGestureState={(state) => {
-            gestureRef.current = state;
-            if (state.active) {
-              setHandOrb({ x: state.x, y: state.y, type: state.type });
-            } else {
-              setHandOrb(null);
-            }
-          }}
-          onDiscreteGesture={(type) => {
-            if (type === 'open') {
-              setMode('galaxy');
-              setToast('星云散开 · 自由游动');
-            } else if (type === 'fist') {
-              setMode('tree');
-              setToast('聚拢成树');
-            } else if (type === 'point') {
-              triggerIgnite();
-            } else if (type === 'victory') {
-              cycleTheme();
-            } else if (type === 'thumb') {
-              playStarBurst();
-              setBurstSignal((s) => s + 1);
-              setToast('点赞盛典 · 金色礼赞点亮');
-            } else if (type === 'wave') {
-              playChime(6, 0.12);
-              setSnowTrigger((s) => s + 1);
-              setToast('隔空挥手 · 暴雪漫天已触发');
-            }
-          }}
-        />
+        {/* Webcam Hand Gesture Controller (lazy-loaded on demand) */}
+        {gestureEnabled && !focusMode && (
+          <Suspense fallback={null}>
+            <HandGestureController
+              enabled
+              accentColor={theme.accent}
+              onClose={() => {
+                setGestureEnabled(false);
+                setHandOrb(null);
+              }}
+              onGestureState={(state) => {
+                gestureRef.current = state;
+                if (state.active) {
+                  setHandOrb({ x: state.x, y: state.y, type: state.type });
+                } else {
+                  setHandOrb(null);
+                }
+              }}
+              onDiscreteGesture={(type) => {
+                if (type === 'open') {
+                  setMode('galaxy');
+                  setToast('星云散开 · 自由游动');
+                } else if (type === 'fist') {
+                  setMode('tree');
+                  setToast('聚拢成树');
+                } else if (type === 'point') {
+                  triggerIgnite();
+                } else if (type === 'victory') {
+                  cycleTheme();
+                } else if (type === 'thumb') {
+                  playStarBurst();
+                  setBurstSignal((s) => s + 1);
+                  setToast('点赞盛典 · 金色礼赞点亮');
+                } else if (type === 'wave') {
+                  playChime(6, 0.12);
+                  setSnowTrigger((s) => s + 1);
+                  setToast('隔空挥手 · 暴雪漫天已触发');
+                }
+              }}
+            />
+          </Suspense>
+        )}
 
         {/* Bottom Floating Dock (safe-area aware on iPhone / Android) */}
         {!focusMode && (

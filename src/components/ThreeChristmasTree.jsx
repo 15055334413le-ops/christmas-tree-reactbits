@@ -574,12 +574,13 @@ export default function ThreeChristmasTree({
     shockwaveRing.position.set(0, 3.35, 0);
     scene.add(shockwaveRing);
 
-    // 3D Metallic Baubles & Interactive Wish Ornaments
+    // Pure luminous star-core ornaments & wish crystals (100% ethereal light aesthetic)
     const ornamentGroup = new THREE.Group();
     scene.add(ornamentGroup);
 
-    const baubleGeo = new THREE.SphereGeometry(0.115, 24, 24);
-    const wishCrystalGeo = new THREE.OctahedronGeometry(0.145, 0);
+    const baubleGeo = new THREE.OctahedronGeometry(0.088, 1);
+    const haloGeo = new THREE.SphereGeometry(0.145, 16, 16);
+    const wishCrystalGeo = new THREE.OctahedronGeometry(0.125, 0);
 
     const ornamentMeshes = [];
     const buildOrnaments = (currentWishes, currentTheme) => {
@@ -598,22 +599,31 @@ export default function ThreeChristmasTree({
         'Warmth & Joy',
       ];
 
-      // 18 metallic ornaments
+      // 18 ethereal luminous star-core orbs
       for (let i = 0; i < 18; i++) {
         const t = 0.22 + (i / 18) * 0.72;
-        const r = Math.pow(t, 0.86) * 2.5 + 0.04;
+        const r = Math.pow(t, 0.86) * 2.52 + 0.05;
         const angle = i * 2.39996;
         const col = currentTheme.ornamentColors[i % currentTheme.ornamentColors.length];
 
-        const mat = new THREE.MeshStandardMaterial({
+        const coreMat = new THREE.MeshBasicMaterial({
           color: col,
-          emissive: col,
-          emissiveIntensity: 0.35,
-          metalness: 0.92,
-          roughness: 0.14,
+          transparent: true,
+          opacity: 0.9,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const haloMat = new THREE.MeshBasicMaterial({
+          color: col,
+          transparent: true,
+          opacity: 0.22,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
         });
 
-        const mesh = new THREE.Mesh(baubleGeo, mat);
+        const mesh = new THREE.Mesh(baubleGeo, coreMat);
+        const halo = new THREE.Mesh(haloGeo, haloMat);
+        mesh.add(halo);
         mesh.position.set(Math.cos(angle) * r, 3.05 - t * 5.65, Math.sin(angle) * r);
         mesh.userData = {
           index: i,

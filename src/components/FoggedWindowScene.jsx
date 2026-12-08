@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { playChime } from '../utils/soundEngine';
+import { playChime, playGlassWipe, playWaterDrop } from '../utils/soundEngine';
 
 /**
  * Steamy Winter Glass Window Scene (plays right after the envelope exits):
@@ -175,6 +175,9 @@ export default function FoggedWindowScene({ active, herName = '你', onComplete 
     let raf = 0;
 
     playChime(3, 0.08);
+    setTimeout(() => playGlassWipe(2.1), 280);
+    setTimeout(() => playWaterDrop(), 1650);
+    setTimeout(() => playWaterDrop(), 2450);
 
     const drawDroplet = (d) => {
       dropCtx.save();
