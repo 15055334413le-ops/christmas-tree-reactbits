@@ -1,14 +1,187 @@
 import { useEffect, useRef, useState } from 'react';
-import { DecryptedText, ShinyText, SplitText } from './KineticText';
+import { DecryptedText, ShinyText } from './KineticText';
 import StarBorder from './StarBorder';
 import { playChime, playStarBurst } from '../utils/soundEngine';
 
+function easeInOutCubic(t) {
+  const c = Math.max(0, Math.min(1, t));
+  return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
+}
+
+function easeOutCubic(t) {
+  const c = Math.max(0, Math.min(1, t));
+  return 1 - Math.pow(1 - c, 3);
+}
+
 /**
- * Interactive 2-Act Opening Story:
- * - Act 1: Liquid Glass invitation asks for her name; empty submit gently shakes;
- *          submitting bursts stardust particles across the night sky.
- * - Act 2: Drag her glowing star into "我" to fuse them into the Bethlehem Star,
- *          triggering a shockwave that seamlessly hands off to the 3D Christmas tree!
+ * Sample crisp 2D particle coordinates from rendered text using an offscreen canvas.
+ */
+function sampleTextPoints(text, fontSize, centerX, centerY, step = 3) {
+  const off = document.createElement('canvas');
+  const ctx = off.getContext('2d');
+  const font = `600 ${fontSize}px "Space Grotesk", "PingFang SC", "Microsoft YaHei", sans-serif`;
+  ctx.font = font;
+  const metrics = ctx.measureText(text);
+  const w = Math.ceil(metrics.width + 40);
+  const h = Math.ceil(fontSize * 1.6);
+  off.width = Math.max(1, w);
+  off.height = Math.max(1, h);
+
+  ctx.font = font;
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, w / 2, h / 2);
+
+  const img = ctx.getImageData(0, 0, w, h).data;
+  const pts = [];
+  for (let y = 0; y < h; y += step) {
+    for (let x = 0; x < w; x += step) {
+      if (img[(y * w + x) * 4 + 3] > 128) {
+        pts.push({
+          x: centerX + (x - w / 2),
+          y: centerY + (y - h / 2),
+        });
+      }
+    }
+  }
+  return { pts, width: metrics.width };
+}
+
+/**
+ * Draw an adorable minimalist hand-drawn doodle character (boy or girl).
+ */
+function drawDoodlePerson(ctx, x, y, scale, gender, holdingHands, isLeft, t, strokeColor = '#f8fafc') {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+
+  const bob = holdingHands ? Math.sin(t * 3.5) * 1.5 : Math.sin(t * 2.4 + (isLeft ? 0 : 1.5)) * 2.5;
+  ctx.translate(0, bob);
+
+  ctx.strokeStyle = strokeColor;
+  ctx.fillStyle = strokeColor;
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Head
+  ctx.beginPath();
+  ctx.arc(0, -30, 12, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Cute face (eyes + smile + rosy cheeks)
+  ctx.beginPath();
+  ctx.arc(-4, -31, 1.3, 0, Math.PI * 2);
+  ctx.arc(4, -31, 1.3, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(0, -28.5, 4, 0.15 * Math.PI, 0.85 * Math.PI);
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(251, 113, 133, 0.55)';
+  ctx.beginPath();
+  ctx.arc(-7, -28, 2.2, 0, Math.PI * 2);
+  ctx.arc(7, -28, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = 2.2;
+
+  // Hair by gender
+  if (gender === 'female') {
+    // Soft bangs + twin pigtails / bob curve
+    ctx.beginPath();
+    ctx.arc(0, -32, 13.5, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-12, -31);
+    ctx.quadraticCurveTo(-18, -22, -13, -15);
+    ctx.moveTo(12, -31);
+    ctx.quadraticCurveTo(18, -22, 13, -15);
+    ctx.stroke();
+  } else {
+    // Playful short tufts on top
+    ctx.beginPath();
+    ctx.moveTo(-8, -41);
+    ctx.lineTo(-4, -46);
+    ctx.lineTo(0, -42);
+    ctx.lineTo(5, -47);
+    ctx.lineTo(9, -40);
+    ctx.stroke();
+  }
+
+  // Body (dress for female, torso for male)
+  if (gender === 'female') {
+    ctx.beginPath();
+    ctx.moveTo(0, -18);
+    ctx.lineTo(-12, 12);
+    ctx.lineTo(12, 12);
+    ctx.closePath();
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(0, -18);
+    ctx.lineTo(0, 10);
+    ctx.stroke();
+    // Little scarf accent
+    ctx.strokeStyle = '#f5c451';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-6, -16);
+    ctx.lineTo(6, -16);
+    ctx.lineTo(8, -10);
+    ctx.stroke();
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = 2.2;
+  }
+
+  // Arms (reach out to hold hands when holdingHands is true!)
+  ctx.beginPath();
+  if (holdingHands) {
+    if (isLeft) {
+      // Left person reaches right arm out to meet partner
+      ctx.moveTo(0, -12);
+      ctx.lineTo(-13, 0);
+      ctx.moveTo(0, -12);
+      ctx.lineTo(17, -6);
+    } else {
+      // Right person reaches left arm out to meet partner
+      ctx.moveTo(0, -12);
+      ctx.lineTo(-17, -6);
+      ctx.moveTo(0, -12);
+      ctx.lineTo(13, 0);
+    }
+  } else {
+    const wave = Math.sin(t * 4) * 3;
+    ctx.moveTo(0, -12);
+    ctx.lineTo(-14, -2 + wave);
+    ctx.moveTo(0, -12);
+    ctx.lineTo(14, -2 - wave);
+  }
+  ctx.stroke();
+
+  // Legs
+  ctx.beginPath();
+  ctx.moveTo(-4, 12);
+  ctx.lineTo(-6, 28);
+  ctx.moveTo(4, 12);
+  ctx.lineTo(6, 28);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * Full Storyboard Interactive Intro:
+ * 1. Ask Name & Gender -> Modal shatters into particles -> Converges into Shape 1 ({name})
+ * 2. Shape 1 scales & shifts right (cubic easing) while Shape 2 ("你好呀") forms -> Shape 3 centered
+ * 3. Shape 3 glides upward -> "今年圣诞节想不想和我一起？" appears -> All disperse
+ * 4. Two Gendered Doodle Characters appear -> Drag together to hold hands
+ * 5. Characters shrink onto appearing letter paper -> Paper folds into envelope & exits screen
+ * 6. Hands off cleanly to 3D Christmas Tree entrance!
  */
 export default function InteractiveStoryIntro({
   triggerKey = 0,
@@ -18,160 +191,142 @@ export default function InteractiveStoryIntro({
   giftMsg = '',
   onComplete,
 }) {
-  const [stage, setStage] = useState('ask'); // 'ask' | 'merge' | 'fused' | 'done'
+  const [phase, setPhase] = useState('ask'); // 'ask' | 'story' | 'doodle' | 'letter' | 'done'
   const [nameInput, setNameInput] = useState(initialName);
   const [herName, setHerName] = useState(initialName);
+  const [gender, setGender] = useState('female'); // 'female' | 'male'
   const [shake, setShake] = useState(false);
   const [hint, setHint] = useState('');
 
+  const modalRef = useRef(null);
   const canvasRef = useRef(null);
-  const dragRef = useRef({
+
+  const animRef = useRef({
+    phase: 'ask',
+    subStage: 'none', // 'shatter' | 'combine' | 'question' | 'disperse' | 'doodle' | 'letter'
+    stageStart: 0,
+    particles: [],
+    helloParticles: [],
+    questionParticles: [],
+    // Doodle state
     dragging: false,
     herX: 0,
     herY: 0,
     meX: 0,
     meY: 0,
-    fused: false,
-    fusionAt: 0,
-    particles: [],
+    holdingHands: false,
+    letterStart: 0,
+    herGender: 'female',
+    meGender: 'male',
+    herName: initialName || '你',
+    nameCenterOffset: 0,
+    sparkTrail: [],
   });
-  const stageRef = useRef(stage);
-  stageRef.current = stage;
-  const herNameRef = useRef(herName);
-  herNameRef.current = herName;
 
   useEffect(() => {
-    setStage('ask');
+    setPhase('ask');
     setNameInput(initialName);
     setHerName(initialName);
     setHint('');
-    dragRef.current.fused = false;
-    dragRef.current.particles = [];
+    const a = animRef.current;
+    a.phase = 'ask';
+    a.subStage = 'none';
+    a.particles = [];
+    a.helloParticles = [];
+    a.questionParticles = [];
+    a.holdingHands = false;
+    a.dragging = false;
+    a.sparkTrail = [];
   }, [triggerKey, initialName]);
 
-  // Full-screen interactive Canvas for stardust burst, dual stars, gravitational threads & shockwave
   useEffect(() => {
-    if (stage === 'done') return;
+    if (phase === 'done') return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
-
-    const initStarPositions = () => {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      const narrow = w < 640;
-      if (!dragRef.current.dragging && !dragRef.current.fused) {
-        dragRef.current.herX = w * (narrow ? 0.24 : 0.3);
-        dragRef.current.herY = h * 0.54;
-        dragRef.current.meX = w * (narrow ? 0.76 : 0.7);
-        dragRef.current.meY = h * 0.54;
-      }
-    };
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = window.innerWidth * dpr;
       canvas.height = window.innerHeight * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      initStarPositions();
     };
     resize();
     window.addEventListener('resize', resize);
 
-    // Subtle background snow stars
-    const bgSnow = Array.from({ length: 75 }, () => ({
+    const bgSnow = Array.from({ length: 65 }, () => ({
       x: Math.random() * window.innerWidth,
       y: Math.random() * window.innerHeight,
-      r: 0.7 + Math.random() * 1.6,
-      vy: 0.25 + Math.random() * 0.5,
+      r: 0.7 + Math.random() * 1.5,
+      vy: 0.25 + Math.random() * 0.45,
       phase: Math.random() * Math.PI * 2,
     }));
 
-    const triggerFusion = () => {
-      if (dragRef.current.fused) return;
-      dragRef.current.fused = true;
-      dragRef.current.dragging = false;
-      dragRef.current.fusionAt = performance.now();
-      const cx = (dragRef.current.herX + dragRef.current.meX) * 0.5;
-      const cy = (dragRef.current.herY + dragRef.current.meY) * 0.5;
-      dragRef.current.herX = cx;
-      dragRef.current.herY = cy;
-      dragRef.current.meX = cx;
-      dragRef.current.meY = cy;
-
-      for (let i = 0; i < 120; i++) {
-        const ang = (Math.PI * 2 * i) / 120 + (Math.random() - 0.5) * 0.15;
-        const spd = 2.0 + Math.random() * 8.5;
-        dragRef.current.particles.push({
-          x: cx,
-          y: cy,
-          vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd,
-          life: 1,
-          decay: 0.014 + Math.random() * 0.014,
-          size: 1.4 + Math.random() * 2.5,
-          color: i % 3 === 0 ? '#ffffff' : i % 2 === 0 ? accentColor : '#6ee7b7',
-        });
-      }
-
+    const triggerHoldHands = () => {
+      const a = animRef.current;
+      if (a.holdingHands) return;
+      a.holdingHands = true;
+      a.dragging = false;
+      const cx = window.innerWidth * 0.5;
+      const cy = window.innerHeight * 0.5;
+      a.herX = cx - 18;
+      a.herY = cy;
+      a.meX = cx + 18;
+      a.meY = cy;
+      a.subStage = 'letter';
+      a.letterStart = performance.now();
       playStarBurst();
-      setStage('fused');
+      setPhase('letter');
+
+      // Hand off to Christmas tree right as envelope exits (~5.2s after holding hands)
       setTimeout(() => {
-        onComplete?.(herNameRef.current || '你');
-      }, 650);
+        onComplete?.(a.herName);
+      }, 4900);
       setTimeout(() => {
-        setStage('done');
-      }, 1350);
+        setPhase('done');
+      }, 5400);
     };
 
     const onPointerDown = (e) => {
-      if (stageRef.current !== 'merge' || dragRef.current.fused) return;
-      const dHer = Math.hypot(e.clientX - dragRef.current.herX, e.clientY - dragRef.current.herY);
-      const dMe = Math.hypot(e.clientX - dragRef.current.meX, e.clientY - dragRef.current.meY);
+      const a = animRef.current;
+      if (a.subStage !== 'doodle' || a.holdingHands) return;
+      const dHer = Math.hypot(e.clientX - a.herX, e.clientY - a.herY);
+      const dMe = Math.hypot(e.clientX - a.meX, e.clientY - a.meY);
       if (dHer < 76) {
-        dragRef.current.dragging = true;
+        a.dragging = true;
         playChime(2, 0.08);
       } else if (dMe < 76) {
-        // Clicking the target star gently pulls her star closer for accessibility
-        dragRef.current.herX += (dragRef.current.meX - dragRef.current.herX) * 0.45;
-        dragRef.current.herY += (dragRef.current.meY - dragRef.current.herY) * 0.45;
+        a.herX += (a.meX - a.herX) * 0.45;
+        a.herY += (a.meY - a.herY) * 0.45;
         playChime(4, 0.08);
-        if (
-          Math.hypot(dragRef.current.herX - dragRef.current.meX, dragRef.current.herY - dragRef.current.meY) < 75
-        ) {
-          triggerFusion();
+        if (Math.hypot(a.herX - a.meX, a.herY - a.meY) < 65) {
+          triggerHoldHands();
         }
       }
     };
 
     const onPointerMove = (e) => {
-      if (!dragRef.current.dragging || dragRef.current.fused) return;
-      dragRef.current.herX = e.clientX;
-      dragRef.current.herY = e.clientY;
-
-      // Emit trailing stardust while dragging
-      dragRef.current.particles.push({
-        x: e.clientX + (Math.random() - 0.5) * 10,
-        y: e.clientY + (Math.random() - 0.5) * 10,
-        vx: (Math.random() - 0.5) * 1.2,
-        vy: (Math.random() - 0.5) * 1.2,
+      const a = animRef.current;
+      if (!a.dragging || a.holdingHands) return;
+      a.herX = e.clientX;
+      a.herY = e.clientY;
+      a.sparkTrail.push({
+        x: e.clientX + (Math.random() - 0.5) * 14,
+        y: e.clientY + 20,
+        vx: (Math.random() - 0.5) * 0.8,
+        vy: -0.4 - Math.random() * 0.6,
         life: 0.9,
-        decay: 0.032,
-        size: 1.5 + Math.random() * 1.6,
-        color: '#6ee7b7',
+        size: 1.5 + Math.random() * 1.5,
+        color: accentColor,
       });
 
-      const dist = Math.hypot(
-        dragRef.current.herX - dragRef.current.meX,
-        dragRef.current.herY - dragRef.current.meY
-      );
-      if (dist < 68) {
-        triggerFusion();
+      if (Math.hypot(a.herX - a.meX, a.herY - a.meY) < 62) {
+        triggerHoldHands();
       }
     };
 
     const onPointerUp = () => {
-      dragRef.current.dragging = false;
+      animRef.current.dragging = false;
     };
 
     canvas.addEventListener('pointerdown', onPointerDown);
@@ -183,135 +338,347 @@ export default function InteractiveStoryIntro({
       const t = now * 0.001;
       const w = window.innerWidth;
       const h = window.innerHeight;
+      const a = animRef.current;
+
       ctx.clearRect(0, 0, w, h);
 
-      // Soft ambient snowfall
+      // Gentle ambient snowfall
       for (let i = 0; i < bgSnow.length; i++) {
         const s = bgSnow[i];
         s.y += s.vy;
-        s.x += Math.sin(t + s.phase) * 0.28;
+        s.x += Math.sin(t + s.phase) * 0.25;
         if (s.y > h + 6) {
           s.y = -6;
           s.x = Math.random() * w;
         }
-        ctx.fillStyle = `rgba(255,255,255,${0.25 + 0.3 * Math.sin(t * 1.5 + s.phase)})`;
+        ctx.fillStyle = `rgba(255,255,255,${0.22 + 0.25 * Math.sin(t * 1.4 + s.phase)})`;
         ctx.beginPath();
         ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Act 2: Dual-star interactive constellation
-      if (stageRef.current === 'merge' && !dragRef.current.fused) {
-        const { herX, herY, meX, meY } = dragRef.current;
-        const dist = Math.hypot(herX - meX, herY - meY);
-        const maxDist = Math.max(w * 0.45, 280);
-        const closeness = Math.max(0, 1 - dist / maxDist);
+      // --- PARTICLE TEXT STORY STAGES ---
+      if (
+        a.subStage === 'shatter' ||
+        a.subStage === 'combine' ||
+        a.subStage === 'question' ||
+        a.subStage === 'disperse'
+      ) {
+        const dt = (now - a.stageStart) / 1000;
 
-        // Dashed starlight bridge + gravitational pull lines
+        // Auto-advance choreography
+        if (a.subStage === 'shatter' && dt > 1.75) {
+          a.subStage = 'combine';
+          a.stageStart = now;
+          playChime(4, 0.1);
+        } else if (a.subStage === 'combine' && dt > 1.85) {
+          a.subStage = 'question';
+          a.stageStart = now;
+          playChime(6, 0.1);
+        } else if (a.subStage === 'question' && dt > 2.55) {
+          a.subStage = 'disperse';
+          a.stageStart = now;
+        } else if (a.subStage === 'disperse' && dt > 1.05) {
+          a.subStage = 'doodle';
+          a.stageStart = now;
+          const narrow = w < 640;
+          a.herX = w * (narrow ? 0.24 : 0.32);
+          a.herY = h * 0.54;
+          a.meX = w * (narrow ? 0.76 : 0.68);
+          a.meY = h * 0.54;
+          setPhase('doodle');
+        }
+
+        const combineP = a.subStage === 'combine' ? easeInOutCubic(dt / 1.25) : a.subStage === 'shatter' ? 0 : 1;
+        const upP = a.subStage === 'question' ? easeInOutCubic(dt / 0.95) : a.subStage === 'disperse' ? 1 : 0;
+        const dispP = a.subStage === 'disperse' ? easeOutCubic(dt / 0.95) : 0;
+
+        // Shape 1 ({name}) particles: shatter -> form center -> scale & shift right (cubic) -> move up -> disperse
+        for (let i = 0; i < a.particles.length; i++) {
+          const p = a.particles[i];
+          let tx, ty;
+          if (a.subStage === 'shatter') {
+            const pT = easeOutCubic(Math.min(1, dt / 1.25));
+            tx = p.sx + (p.nx - p.sx) * pT;
+            ty = p.sy + (p.ny - p.sy) * pT;
+          } else {
+            // Interpolate from Shape 1 (center, scale 1) -> Shape 3 right-slot (scaled & shifted right with cubic easing)
+            tx = p.nx + (p.c3x - p.nx) * combineP;
+            ty = p.ny + (p.c3y - p.ny) * combineP - upP * (h < 700 ? 64 : 84);
+          }
+
+          if (dispP > 0) {
+            tx += p.dvx * dispP * 90;
+            ty += p.dvy * dispP * 90;
+          }
+
+          p.x += (tx - p.x) * 0.18;
+          p.y += (ty - p.y) * 0.18;
+
+          const alpha = (1 - dispP) * (0.75 + 0.25 * Math.sin(t * 4 + p.phase));
+          if (alpha > 0.02) {
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size * (1 - combineP * 0.12), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Shape 2 ("你好呀") particles: appear during combine -> move up as Shape 3 -> disperse
+        if (combineP > 0.01) {
+          for (let i = 0; i < a.helloParticles.length; i++) {
+            const p = a.helloParticles[i];
+            let tx = p.sx + (p.tx - p.sx) * combineP;
+            let ty = p.sy + (p.ty - p.sy) * combineP - upP * (h < 700 ? 64 : 84);
+            if (dispP > 0) {
+              tx += p.dvx * dispP * 90;
+              ty += p.dvy * dispP * 90;
+            }
+            const alpha = combineP * (1 - dispP) * (0.75 + 0.25 * Math.sin(t * 4 + p.phase));
+            if (alpha > 0.02) {
+              ctx.globalAlpha = alpha;
+              ctx.fillStyle = p.color;
+              ctx.beginPath();
+              ctx.arc(tx, ty, p.size, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+
+        // Question particles ("今年圣诞节想不想和我一起？")
+        if (a.subStage === 'question' || a.subStage === 'disperse') {
+          const qP = a.subStage === 'question' ? easeOutCubic(Math.max(0, (dt - 0.35) / 1.1)) : 1;
+          for (let i = 0; i < a.questionParticles.length; i++) {
+            const p = a.questionParticles[i];
+            let tx = p.sx + (p.tx - p.sx) * qP;
+            let ty = p.sy + (p.ty - p.sy) * qP;
+            if (dispP > 0) {
+              tx += p.dvx * dispP * 95;
+              ty += p.dvy * dispP * 95;
+            }
+            const alpha = qP * (1 - dispP) * 0.92;
+            if (alpha > 0.02) {
+              ctx.globalAlpha = alpha;
+              ctx.fillStyle = p.color;
+              ctx.beginPath();
+              ctx.arc(tx, ty, p.size, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // --- DOODLE CHARACTERS DRAG TO HOLD HANDS ---
+      if (a.subStage === 'doodle') {
+        const { herX, herY, meX, meY } = a;
+        const dist = Math.hypot(herX - meX, herY - meY);
+        const closeness = Math.max(0, 1 - dist / Math.max(w * 0.45, 240));
+
+        // Dashed path between two doodles
         ctx.save();
         ctx.setLineDash([5, 7]);
-        ctx.strokeStyle = `rgba(255, 240, 200, ${0.22 + closeness * 0.55})`;
-        ctx.lineWidth = 1.2 + closeness * 1.6;
+        ctx.strokeStyle = `rgba(255, 240, 200, ${0.22 + closeness * 0.45})`;
+        ctx.lineWidth = 1.3;
         ctx.beginPath();
-        ctx.moveTo(herX, herY);
-        ctx.lineTo(meX, meY);
+        ctx.moveTo(herX, herY + 12);
+        ctx.lineTo(meX, meY + 12);
         ctx.stroke();
         ctx.setLineDash([]);
-
-        if (closeness > 0.25) {
-          ctx.strokeStyle = accentColor;
-          ctx.globalAlpha = closeness * 0.45;
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.moveTo(herX, herY);
-          ctx.quadraticCurveTo(
-            (herX + meX) * 0.5,
-            (herY + meY) * 0.5 - 35 * closeness * Math.sin(t * 4),
-            meX,
-            meY
-          );
-          ctx.stroke();
-        }
         ctx.restore();
 
-        const drawStarOrb = (x, y, col, label, pulseScale, isDraggable) => {
-          ctx.save();
-          const r = (22 + closeness * 10) * pulseScale;
-          const grad = ctx.createRadialGradient(x, y, 2, x, y, r * 2.1);
-          grad.addColorStop(0, '#ffffff');
-          grad.addColorStop(0.28, col);
-          grad.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.arc(x, y, r * 2.1, 0, Math.PI * 2);
-          ctx.fill();
+        const doodleScale = w < 500 ? 0.92 : 1.1;
+        drawDoodlePerson(ctx, herX, herY, doodleScale, a.herGender, false, true, t, '#6ee7b7');
+        drawDoodlePerson(ctx, meX, meY, doodleScale, a.meGender, false, false, t, accentColor);
 
-          // Orbiting ring
-          ctx.strokeStyle = `${col}99`;
-          ctx.lineWidth = 1.2;
-          ctx.beginPath();
-          ctx.arc(x, y, r * 1.25 + Math.sin(t * 3) * 3, 0, Math.PI * 2);
-          ctx.stroke();
+        // Labels below doodles
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+        ctx.font = '500 13px "Space Grotesk", "PingFang SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(a.herName, herX, herY + 54);
+        ctx.fillStyle = 'rgba(255,255,255,0.48)';
+        ctx.font = '10px monospace';
+        ctx.fillText('DRAG →', herX, herY + 70);
 
-          // Label below star
-          ctx.fillStyle = 'rgba(255,255,255,0.92)';
-          ctx.font = '500 13px "Space Grotesk", system-ui, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText(label, x, y + r * 1.8 + 14);
-          if (isDraggable) {
-            ctx.fillStyle = 'rgba(255,255,255,0.48)';
-            ctx.font = '10px monospace';
-            ctx.fillText('DRAG →', x, y + r * 1.8 + 30);
-          }
-          ctx.restore();
-        };
-
-        drawStarOrb(herX, herY, '#6ee7b7', herNameRef.current || '你', 1 + Math.sin(t * 2.8) * 0.06, true);
-        drawStarOrb(meX, meY, accentColor, senderName, 1 + Math.cos(t * 2.8) * 0.06, false);
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+        ctx.font = '500 13px "Space Grotesk", "PingFang SC", sans-serif';
+        ctx.fillText(senderName, meX, meY + 54);
       }
 
-      // Fusion shockwave rings
-      if (dragRef.current.fused) {
-        const dt = (now - dragRef.current.fusionAt) / 1000;
-        const cx = dragRef.current.meX;
-        const cy = dragRef.current.meY;
-        const alpha = Math.max(0, 1 - dt * 1.15);
-        if (alpha > 0) {
-          ctx.save();
-          ctx.globalAlpha = alpha * 0.85;
-          ctx.strokeStyle = accentColor;
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.arc(cx, cy, dt * 460, 0, Math.PI * 2);
-          ctx.stroke();
+      // --- LETTER PAPER APPEAR -> FOLD -> SLIDE INTO ENVELOPE -> FLY OUT ---
+      if (a.subStage === 'letter') {
+        const lt = (now - a.letterStart) / 1000;
+        const cx = w * 0.5;
+        const cy = h * 0.5;
 
-          ctx.globalAlpha = alpha * 0.5;
-          ctx.strokeStyle = '#6ee7b7';
+        // Sub-timings:
+        // 0.0 -> 0.8s: Hold hands + heart pops above
+        // 0.8 -> 2.1s: Doodles shrink onto appearing letter paper behind them
+        // 2.1 -> 3.1s: Letter folds vertically & slides down into envelope
+        // 3.1 -> 3.9s: Envelope flap closes + wax seal glows
+        // 3.9 -> 5.0s: Sealed envelope glides upward & exits screen!
+        const paperP = easeInOutCubic((lt - 0.75) / 1.15);
+        const foldP = easeInOutCubic((lt - 2.15) / 0.9);
+        const envAppearP = easeOutCubic((lt - 2.3) / 0.6);
+        const flapCloseP = easeInOutCubic((lt - 3.1) / 0.65);
+        const exitP = easeInOutCubic((lt - 3.9) / 1.0);
+
+        const exitX = exitP * w * 0.42;
+        const exitY = -exitP * h * 0.72;
+        const exitRot = exitP * 0.24;
+        const exitAlpha = Math.max(0, 1 - Math.max(0, (exitP - 0.55) / 0.45));
+
+        ctx.save();
+        ctx.globalAlpha = exitAlpha;
+        ctx.translate(cx + exitX, cy + exitY);
+        ctx.rotate(exitRot);
+
+        const baseCardW = Math.min(270, w * 0.72);
+        const baseCardH = 220;
+
+        // 1. Envelope back layer (appears as letter begins to fold)
+        const envW = baseCardW + 18;
+        const envH = 148;
+        if (envAppearP > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = envAppearP * exitAlpha;
+          ctx.fillStyle = '#1b1d29';
+          ctx.strokeStyle = `${accentColor}88`;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.roundRect(-envW / 2, -envH / 2 + 24, envW, envH, 10);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 2. Letter Paper with the hand-holding doodles drawn directly onto it!
+        const paperScaleY = 1 - foldP * 0.52;
+        const paperShiftY = foldP * 32;
+        if (paperP > 0.01) {
+          ctx.save();
+          ctx.translate(0, paperShiftY);
+          ctx.scale(1, paperScaleY);
+          ctx.globalAlpha = paperP * exitAlpha * (1 - flapCloseP * 0.75);
+
+          // Warm parchment-ivory letter sheet
+          ctx.fillStyle = '#fdf8ee';
+          ctx.shadowColor = 'rgba(0,0,0,0.45)';
+          ctx.shadowBlur = 24;
+          ctx.beginPath();
+          ctx.roundRect(-baseCardW / 2, -baseCardH / 2, baseCardW, baseCardH, 8);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          // Subtle ruled letter lines & header
+          ctx.strokeStyle = 'rgba(180, 155, 110, 0.28)';
+          ctx.lineWidth = 1;
+          for (let ly = -65; ly <= 75; ly += 28) {
+            ctx.beginPath();
+            ctx.moveTo(-baseCardW / 2 + 22, ly);
+            ctx.lineTo(baseCardW / 2 - 22, ly);
+            ctx.stroke();
+          }
+
+          ctx.fillStyle = '#8c6d46';
+          ctx.font = 'italic 14px Georgia, serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`Dear ${a.herName}, Merry Christmas`, 0, -82);
+          ctx.restore();
+        }
+
+        // 3. The Two Hand-Holding Doodles (shrink from 1.1 -> 0.62 onto the paper & fold with it!)
+        const doodleScale = (1.1 - paperP * 0.46) * (1 - foldP * 0.25);
+        const doodleGap = 18 * (doodleScale / 1.1);
+        const doodleY = paperShiftY + paperP * 14;
+        const doodleStroke = paperP > 0.5 ? '#2d2620' : '#f8fafc';
+        const doodleAlpha = (1 - flapCloseP * 0.9) * exitAlpha;
+
+        if (doodleAlpha > 0.02) {
+          ctx.save();
+          ctx.globalAlpha = doodleAlpha;
+          ctx.scale(1, 1 - foldP * 0.48);
+          drawDoodlePerson(ctx, -doodleGap, doodleY, doodleScale, a.herGender, true, true, t, doodleStroke);
+          drawDoodlePerson(ctx, doodleGap, doodleY, doodleScale, a.meGender, true, false, t, doodleStroke);
+
+          // Floating little heart above joined hands
+          const heartPop = Math.min(1, lt * 3);
+          ctx.fillStyle = '#fb7185';
+          ctx.font = `${Math.round(18 * doodleScale * heartPop)}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.fillText('💛', 0, doodleY - 46 * doodleScale);
+          ctx.restore();
+        }
+
+        // 4. Envelope Front Pocket + Closing Triangular Flap + Wax Seal
+        if (envAppearP > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = envAppearP * exitAlpha;
+          const topY = -envH / 2 + 24;
+          const botY = envH / 2 + 24;
+
+          // Envelope front V-pocket
+          ctx.fillStyle = '#232636';
+          ctx.strokeStyle = `${accentColor}99`;
           ctx.lineWidth = 1.4;
           ctx.beginPath();
-          ctx.arc(cx, cy, dt * 310, 0, Math.PI * 2);
+          ctx.moveTo(-envW / 2, topY);
+          ctx.lineTo(0, topY + envH * 0.52);
+          ctx.lineTo(envW / 2, topY);
+          ctx.lineTo(envW / 2, botY);
+          ctx.lineTo(-envW / 2, botY);
+          ctx.closePath();
+          ctx.fill();
           ctx.stroke();
+
+          // Top Flap folding shut
+          const flapTipY = topY - envH * 0.42 + flapCloseP * (envH * 0.96);
+          ctx.fillStyle = '#2a2e42';
+          ctx.beginPath();
+          ctx.moveTo(-envW / 2, topY);
+          ctx.lineTo(0, flapTipY);
+          ctx.lineTo(envW / 2, topY);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Wax seal once flap closes
+          if (flapCloseP > 0.65) {
+            const sealScale = (flapCloseP - 0.65) / 0.35;
+            ctx.fillStyle = '#be123c';
+            ctx.shadowColor = accentColor;
+            ctx.shadowBlur = 16;
+            ctx.beginPath();
+            ctx.arc(0, topY + envH * 0.5, 14 * sealScale, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#fef3c7';
+            ctx.font = `${Math.round(12 * sealScale)}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('❄', 0, topY + envH * 0.5 + 0.5);
+          }
           ctx.restore();
         }
+
+        ctx.restore();
       }
 
-      // Stardust particles
-      const pts = dragRef.current.particles;
-      for (let i = pts.length - 1; i >= 0; i--) {
-        const p = pts[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vx *= 0.96;
-        p.vy *= 0.96;
-        p.life -= p.decay;
-        if (p.life <= 0) {
-          pts.splice(i, 1);
+      // Dragging stardust trail
+      for (let i = a.sparkTrail.length - 1; i >= 0; i--) {
+        const sp = a.sparkTrail[i];
+        sp.x += sp.vx;
+        sp.y += sp.vy;
+        sp.life -= 0.03;
+        if (sp.life <= 0) {
+          a.sparkTrail.splice(i, 1);
           continue;
         }
-        ctx.globalAlpha = p.life;
-        ctx.fillStyle = p.color;
+        ctx.globalAlpha = sp.life;
+        ctx.fillStyle = sp.color;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+        ctx.arc(sp.x, sp.y, sp.size * sp.life, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
@@ -327,11 +694,11 @@ export default function InteractiveStoryIntro({
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
     };
-  }, [stage, accentColor, senderName]);
+  }, [phase, accentColor, senderName]);
 
-  if (stage === 'done') return null;
+  if (phase === 'done') return null;
 
-  const handleSubmitName = (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
     const trimmed = nameInput.trim();
     if (!trimmed) {
@@ -342,49 +709,123 @@ export default function InteractiveStoryIntro({
       return;
     }
 
-    setHerName(trimmed);
-    playChime(5, 0.14);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const isNarrow = w < 640;
+    const rect = modalRef.current?.getBoundingClientRect() || {
+      left: w * 0.25,
+      top: h * 0.25,
+      width: w * 0.5,
+      height: h * 0.5,
+    };
 
-    // Burst golden stardust from center toward her star position
-    const cx = window.innerWidth * 0.5;
-    const cy = window.innerHeight * 0.5;
-    for (let i = 0; i < 65; i++) {
+    const nameFontSize = isNarrow ? 44 : 68;
+    const comboFontSize = isNarrow ? 36 : 54;
+    const questionFontSize = isNarrow ? 22 : 34;
+
+    // Sample Shape 1 ({name} centered)
+    const shape1 = sampleTextPoints(trimmed, nameFontSize, w * 0.5, h * 0.5, isNarrow ? 3 : 3);
+    // Measure Shape 3 ("你好呀 " + {name}) centered as a single unified composition
+    const shape2Sample = sampleTextPoints('你好呀', comboFontSize, 0, 0, isNarrow ? 3 : 3);
+    const shape1Small = sampleTextPoints(trimmed, comboFontSize, 0, 0, isNarrow ? 3 : 3);
+    const gap = isNarrow ? 16 : 24;
+    const totalW = shape2Sample.width + gap + shape1Small.width;
+    const helloCenterX = w * 0.5 - totalW / 2 + shape2Sample.width / 2;
+    const nameRightCenterX = w * 0.5 + totalW / 2 - shape1Small.width / 2;
+
+    const shape2Final = sampleTextPoints('你好呀', comboFontSize, helloCenterX, h * 0.5, isNarrow ? 3 : 3);
+    const shape1InCombo = sampleTextPoints(trimmed, comboFontSize, nameRightCenterX, h * 0.5, isNarrow ? 3 : 3);
+
+    // Sample Question ("今年圣诞节想不想和我一起？")
+    const qSample = sampleTextPoints(
+      '今年圣诞节想不想和我一起？',
+      questionFontSize,
+      w * 0.5,
+      h * 0.5 + (isNarrow ? 34 : 44),
+      isNarrow ? 2 : 3
+    );
+
+    const a = animRef.current;
+    a.herName = trimmed;
+    a.herGender = gender;
+    a.meGender = gender === 'female' ? 'male' : 'female';
+
+    // Shatter modal into particles that map to Shape 1 -> Shape 3 right-slot
+    const count = Math.max(shape1.pts.length, shape1InCombo.pts.length);
+    a.particles = Array.from({ length: count }, (_, i) => {
+      const p1 = shape1.pts[i % shape1.pts.length];
+      const p3 = shape1InCombo.pts[i % shape1InCombo.pts.length];
+      const sx = rect.left + Math.random() * rect.width;
+      const sy = rect.top + Math.random() * rect.height;
       const ang = Math.random() * Math.PI * 2;
-      const spd = 1.8 + Math.random() * 5.2;
-      dragRef.current.particles.push({
-        x: cx + (Math.random() - 0.5) * 140,
-        y: cy + (Math.random() - 0.5) * 30,
-        vx: Math.cos(ang) * spd - 1.5,
-        vy: Math.sin(ang) * spd,
-        life: 1,
-        decay: 0.018 + Math.random() * 0.015,
-        size: 1.5 + Math.random() * 2.2,
-        color: i % 2 === 0 ? accentColor : '#6ee7b7',
-      });
-    }
+      return {
+        x: sx,
+        y: sy,
+        sx,
+        sy,
+        nx: p1.x,
+        ny: p1.y,
+        c3x: p3.x,
+        c3y: p3.y,
+        dvx: Math.cos(ang) * (0.6 + Math.random()),
+        dvy: Math.sin(ang) * (0.6 + Math.random()),
+        size: isNarrow ? 1.5 : 1.85,
+        phase: Math.random() * Math.PI * 2,
+        color: i % 3 === 0 ? '#ffffff' : accentColor,
+      };
+    });
 
-    setStage('merge');
+    // Shape 2 ("你好呀") particles fly in from the left
+    a.helloParticles = shape2Final.pts.map((pt, i) => {
+      const ang = Math.random() * Math.PI * 2;
+      return {
+        sx: pt.x - 140 - Math.random() * 120,
+        sy: pt.y + (Math.random() - 0.5) * 90,
+        tx: pt.x,
+        ty: pt.y,
+        dvx: Math.cos(ang) * (0.6 + Math.random()),
+        dvy: Math.sin(ang) * (0.6 + Math.random()),
+        size: isNarrow ? 1.45 : 1.75,
+        phase: Math.random() * Math.PI * 2,
+        color: i % 3 === 0 ? '#ffffff' : '#6ee7b7',
+      };
+    });
+
+    // Question particles float up softly from below
+    a.questionParticles = qSample.pts.map((pt, i) => {
+      const ang = Math.random() * Math.PI * 2;
+      return {
+        sx: pt.x + (Math.random() - 0.5) * 35,
+        sy: pt.y + 50 + Math.random() * 40,
+        tx: pt.x,
+        ty: pt.y,
+        dvx: Math.cos(ang) * (0.6 + Math.random()),
+        dvy: Math.sin(ang) * (0.6 + Math.random()),
+        size: isNarrow ? 1.25 : 1.55,
+        color: i % 4 === 0 ? accentColor : '#f8fafc',
+      };
+    });
+
+    setHerName(trimmed);
+    a.subStage = 'shatter';
+    a.stageStart = performance.now();
+    playChime(5, 0.14);
+    setPhase('story');
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#040508] transition-all duration-700 ease-out"
-      style={{
-        opacity: stage === 'fused' ? 0 : 1,
-        transform: stage === 'fused' ? 'scale(1.05)' : 'scale(1)',
-        pointerEvents: stage === 'fused' ? 'none' : 'auto',
-      }}
-    >
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#040508]">
       <canvas
         ref={canvasRef}
         className={`absolute inset-0 h-full w-full touch-none ${
-          stage === 'merge' ? 'cursor-grab active:cursor-grabbing' : 'pointer-events-none'
+          phase === 'doodle' ? 'cursor-grab active:cursor-grabbing' : 'pointer-events-none'
         }`}
       />
 
-      {/* Act 1: Liquid Glass Name Invitation */}
-      {stage === 'ask' && (
+      {/* Beat 1: Ask Name & Gender Modal */}
+      {phase === 'ask' && (
         <div
+          ref={modalRef}
           className={`relative z-10 mx-4 w-full max-w-md rounded-3xl border border-white/20 p-7 text-center shadow-2xl transition-transform ${
             shake ? 'animate-bounce' : ''
           }`}
@@ -402,54 +843,72 @@ export default function InteractiveStoryIntro({
             <DecryptedText text="WINTER SOLSTICE · 2026" />
           </div>
           <h2
-            className="mt-3 text-3xl italic tracking-wide text-white/95 sm:text-4xl"
-            style={{
-              fontFamily: 'var(--font-serif)',
-              textShadow: `0 0 30px ${accentColor}44`,
-            }}
+            className="mt-2.5 text-2xl italic tracking-wide text-white/95 sm:text-3xl"
+            style={{ fontFamily: 'var(--font-serif)' }}
           >
-            <SplitText text={giftMsg || 'Silent Night, Holy Light'} delay={28} />
+            {giftMsg || '在这个下雪的冬夜，先告诉我怎么称呼你'}
           </h2>
-          <p className="mt-3 text-xs leading-relaxed text-white/70">
-            在这个下雪的冬夜，这棵树想记住你的名字
-          </p>
 
-          <form onSubmit={handleSubmitName} className="mt-6 space-y-4">
+          <form onSubmit={handleSubmit} className="mt-5 space-y-4">
             <input
               type="text"
               autoFocus
-              maxLength={16}
+              maxLength={10}
               value={nameInput}
               onChange={(e) => {
                 setNameInput(e.target.value);
                 if (hint) setHint('');
               }}
-              placeholder="请问怎么称呼你？"
+              placeholder="输入你的称呼..."
               className="w-full rounded-2xl border border-white/18 bg-white/[0.06] px-4 py-3 text-center text-base text-white placeholder-white/40 outline-none transition focus:border-white/40 focus:bg-white/[0.1] sm:text-sm"
             />
+
+            {/* Gender Selector for Doodle Character */}
+            <div className="flex items-center justify-center gap-3">
+              {[
+                { id: 'female', label: '女生 ♀' },
+                { id: 'male', label: '男生 ♂' },
+              ].map((opt) => {
+                const active = gender === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setGender(opt.id)}
+                    className="cursor-pointer rounded-full border px-4 py-1.5 text-xs font-medium transition"
+                    style={{
+                      borderColor: active ? accentColor : 'rgba(255,255,255,0.16)',
+                      backgroundColor: active ? `${accentColor}26` : 'rgba(255,255,255,0.04)',
+                      color: active ? '#ffffff' : 'rgba(255,255,255,0.65)',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
             {hint && <div className="text-xs text-amber-200/90">{hint}</div>}
 
             <div className="flex justify-center pt-1">
               <StarBorder type="submit" color={accentColor} speed="3.4s">
-                <span className="px-2 py-0.5 text-xs">推开冬夜之门 ✨</span>
+                <span className="px-2 py-0.5 text-xs">确认开启 ✨</span>
               </StarBorder>
             </div>
           </form>
         </div>
       )}
 
-      {/* Act 2: Header Prompt for Dual-Star Merge */}
-      {stage === 'merge' && (
+      {/* Beat 5: Prompt for dragging the two doodle characters together */}
+      {phase === 'doodle' && (
         <div className="pointer-events-none fixed inset-x-0 top-14 z-20 flex flex-col items-center px-6 text-center">
           <div className="text-[10px] font-mono tracking-[0.36em] text-white/55 uppercase">
-            <ShinyText text="LIGHT THE CHRISTMAS TREE TOGETHER" speed={3.2} />
+            <ShinyText text="BRING US TOGETHER" speed={3.2} />
           </div>
-          <h3 className="mt-2.5 text-lg font-medium tracking-wide text-white/95 sm:text-xl">
-            {herName}，把你的星光拖到「{senderName}」身边，一起点亮圣诞树 ✨
+          <h3 className="mt-2.5 text-base font-medium tracking-wide text-white/95 sm:text-xl">
+            {herName}，把左边的小人拖到「{senderName}」身边牵起手吧 ✨
           </h3>
-          <p className="mt-1.5 text-xs text-white/50">
-            （按住左侧星光向右拖动，或轻点右侧星光靠近）
-          </p>
+          <p className="mt-1.5 text-xs text-white/50">（按住左侧小人向右拖动，或轻点右侧小人靠近）</p>
         </div>
       )}
 
@@ -458,9 +917,8 @@ export default function InteractiveStoryIntro({
         type="button"
         onClick={() => {
           const finalName = nameInput.trim() || herName || '你';
-          setStage('fused');
           onComplete?.(finalName);
-          setTimeout(() => setStage('done'), 400);
+          setPhase('done');
         }}
         className="fixed bottom-8 right-8 z-20 cursor-pointer rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-[11px] font-mono tracking-widest text-white/60 backdrop-blur-md transition hover:border-white/30 hover:text-white"
       >
