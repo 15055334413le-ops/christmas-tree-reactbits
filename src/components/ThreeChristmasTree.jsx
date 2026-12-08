@@ -135,7 +135,7 @@ const SNOW_VERTEX_SHADER = `
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mvPosition;
-    gl_PointSize = aSize * (1.0 + uSnowBoost * 0.45) * uPixelRatio * (230.0 / -mvPosition.z);
+    gl_PointSize = aSize * (1.0 + uSnowBoost * 0.35) * uPixelRatio * (175.0 / -mvPosition.z);
 
     float heightFade = smoothstep(-6.0, -3.5, pos.y) * smoothstep(8.0, 5.0, pos.y);
     vAlpha = heightFade * min(1.0, 0.82 + uSnowBoost * 0.18);
@@ -676,7 +676,7 @@ export default function ThreeChristmasTree({
       gsPos[i * 3 + 1] = -2.86 + mound + outerHills + drift + Math.random() * 0.06;
       gsPos[i * 3 + 2] = gz;
       gsPhase[i] = Math.random() * Math.PI * 2;
-      gsSize[i] = 0.15 + Math.random() * 0.24;
+      gsSize[i] = 0.08 + Math.pow(Math.random(), 1.8) * 0.14;
     }
     const groundSnowGeo = new THREE.BufferGeometry();
     groundSnowGeo.setAttribute('position', new THREE.BufferAttribute(gsPos, 3));
@@ -838,7 +838,8 @@ export default function ThreeChristmasTree({
       snowPositions[i * 3 + 2] = (Math.random() - 0.5) * 20;
       snowSpeeds[i] = 0.12 + Math.random() * 0.24;
       snowPhases[i] = Math.random() * Math.PI * 2;
-      snowSizes[i] = 0.18 + Math.random() * 0.36;
+      // Natural size distribution: mostly fine tiny flakes, occasional medium & delicate larger flakes
+      snowSizes[i] = 0.055 + Math.pow(Math.random(), 2.2) * 0.19;
     }
 
     // Distant Night Starfield
