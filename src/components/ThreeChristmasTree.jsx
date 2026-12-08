@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { playChime, playStarBurst } from '../utils/soundEngine';
 
 const TREE_VERTEX_SHADER = `
@@ -19,18 +16,21 @@ const TREE_VERTEX_SHADER = `
   attribute vec3 aHeartPos;
   attribute float aSize;
   attribute float aPhase;
+  attribute float aAngle;
   attribute float aIsLight;
   attribute vec3 aColor;
 
   varying vec3 vColor;
   varying float vAlpha;
   varying float vIsLight;
+  varying float vAngle;
+  varying float vPhase;
 
   void main() {
     vec3 treePos = position;
     vec3 nebulaPos = aGalaxyPos;
 
-    // Living Nebula: differential orbital swirl + 3D volumetric roaming across space
+    // Living Nebula: painterly swirl across space
     if (uMorph > 0.001) {
       float orbitSpeed = 0.22 + fract(aPhase * 1.37) * 0.32;
       float orbAng = uTime * orbitSpeed * uMorph;
@@ -51,48 +51,47 @@ const TREE_VERTEX_SHADER = `
     }
 
     vec3 baseTarget = mix(treePos, nebulaPos, uMorph);
-    // Heart morph with gentle heartbeat scale pulse
     float heartBeat = 1.0 + sin(uTime * 3.6) * 0.045;
     vec3 targetPos = mix(baseTarget, aHeartPos * heartBeat, uHeart);
 
-    // One-Take Opening: cascades downward from the apex star (y=3.1 -> y=-2.7)
-    float cascadeT = clamp((3.2 - targetPos.y) / 6.0, 0.0, 1.0); // 0 at apex, 1 at base
+    // One-Take Opening: cascades downward from the apex star
+    float cascadeT = clamp((3.2 - targetPos.y) / 6.0, 0.0, 1.0);
     float localIntro = smoothstep(cascadeT * 0.55, cascadeT * 0.55 + 0.45, uIntro);
 
-    // Subtle helical expansion before crystallizing into the pine bough
-    float swirlAngle = (1.0 - localIntro) * 2.6;
+    float swirlAngle = (1.0 - localIntro) * 2.4;
     float s = sin(swirlAngle);
     float c = cos(swirlAngle);
     vec3 swirled = vec3(
       targetPos.x * c - targetPos.z * s,
-      targetPos.y + (1.0 - localIntro) * 0.65,
+      targetPos.y + (1.0 - localIntro) * 0.6,
       targetPos.x * s + targetPos.z * c
     );
     swirled.xz *= (0.25 + 0.75 * localIntro);
     vec3 pos = mix(swirled, targetPos, localIntro);
 
-    // Gentle organic wind sway on outer boughs
-    float sway = sin(uTime * 0.9 + pos.y * 0.8 + aPhase) * 0.045 * (1.0 - uMorph * 0.5) * uIntro;
+    // Gentle hand-animated wiggle (stop-motion sketchbook charm)
+    float sway = sin(uTime * 1.0 + pos.y * 0.9 + aPhase) * 0.04 * (1.0 - uMorph * 0.5) * uIntro;
     pos.x += sway * (1.0 - smoothstep(-2.0, 3.2, pos.y));
 
-    // Upward golden light wave when ignited or ornament clicked
     float waveDist = abs(pos.y - mix(-3.2, 3.8, uWaveProgress));
     float waveHit = smoothstep(0.85, 0.0, waveDist) * step(0.001, uWaveProgress) * step(uWaveProgress, 0.999);
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mvPosition;
 
-    float twinkle = 0.68 + 0.32 * sin(uTime * (aIsLight > 0.5 ? 2.8 : 1.1) + aPhase);
+    float twinkle = 0.86 + 0.14 * sin(uTime * (aIsLight > 0.5 ? 2.6 : 1.0) + aPhase);
     float igniteFlash = smoothstep(0.0, 0.4, localIntro) * (1.0 - smoothstep(0.5, 1.0, localIntro));
-    float sizeBoost = (1.0 + waveHit * 0.95 + uBeat * 0.35 * aIsLight + igniteFlash * 0.85) * localIntro;
+    float sizeBoost = (1.0 + waveHit * 0.65 + uBeat * 0.3 * aIsLight + igniteFlash * 0.5) * localIntro;
 
-    gl_PointSize = aSize * sizeBoost * twinkle * uPixelRatio * (245.0 / -mvPosition.z);
+    gl_PointSize = aSize * sizeBoost * twinkle * uPixelRatio * (265.0 / -mvPosition.z);
 
-    vec3 heartCol = mix(vec3(1.0, 0.45, 0.62), vec3(1.0, 0.85, 0.65), aIsLight);
-    vec3 mixedCol = mix(aColor, heartCol, uHeart * 0.82);
-    vColor = mix(mixedCol, vec3(1.0, 0.92, 0.72), waveHit * 0.65 + igniteFlash * 0.65);
-    vAlpha = (aIsLight > 0.5 ? 0.88 : 0.78) * twinkle * localIntro;
+    vec3 heartCol = mix(vec3(0.86, 0.28, 0.36), vec3(0.96, 0.78, 0.45), aIsLight);
+    vec3 mixedCol = mix(aColor, heartCol, uHeart * 0.85);
+    vColor = mix(mixedCol, vec3(0.99, 0.94, 0.78), waveHit * 0.55 + igniteFlash * 0.45);
+    vAlpha = (aIsLight > 0.5 ? 0.96 : 0.88) * localIntro;
     vIsLight = aIsLight;
+    vAngle = aAngle + sin(uTime * 0.4 + aPhase) * 0.08;
+    vPhase = aPhase;
   }
 `;
 
@@ -100,19 +99,33 @@ const TREE_FRAGMENT_SHADER = `
   varying vec3 vColor;
   varying float vAlpha;
   varying float vIsLight;
+  varying float vAngle;
+  varying float vPhase;
 
   void main() {
     vec2 uv = gl_PointCoord - vec2(0.5);
-    float d = length(uv);
-    if (d > 0.5) discard;
 
-    // Soft optical bokeh falloff + luminous core
-    float soft = exp(-d * d * 12.0);
-    float core = exp(-d * d * 42.0);
-    float alpha = (soft * 0.85 + core * 0.6) * vAlpha;
+    // Rotate each sprite into an expressive angled oil-paint brushstroke
+    float ca = cos(vAngle);
+    float sa = sin(vAngle);
+    vec2 rot = vec2(uv.x * ca - uv.y * sa, uv.x * sa + uv.y * ca);
 
-    vec3 col = mix(vColor, vec3(1.0, 0.98, 0.92), core * (vIsLight > 0.5 ? 0.75 : 0.2));
-    gl_FragColor = vec4(col, alpha);
+    // Elongated brushstroke dab for foliage, chunky pastel dab for fairy lights
+    vec2 brushUv = vIsLight > 0.5 ? vec2(rot.x * 1.35, rot.y * 1.75) : vec2(rot.x * 1.05, rot.y * 2.55);
+    float d = length(brushUv);
+    if (d > 0.48) discard;
+
+    // Bristle grooves & impasto pigment relief
+    float bristles = sin(rot.y * 36.0 + vPhase * 5.0) * 0.12 + cos(rot.x * 18.0 + vPhase) * 0.06;
+    float edge = smoothstep(0.48, 0.31, d + bristles * 0.18);
+
+    // Impasto paint highlight on upper ridge + darker oil shadow on lower edge
+    vec3 pigment = vColor * (0.92 + rot.y * 0.35 + bristles);
+    if (vIsLight > 0.5) {
+      pigment = mix(pigment, vec3(1.0, 0.97, 0.86), smoothstep(0.35, 0.05, d) * 0.55);
+    }
+
+    gl_FragColor = vec4(pigment, edge * vAlpha);
   }
 `;
 
@@ -135,10 +148,10 @@ const SNOW_VERTEX_SHADER = `
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mvPosition;
-    gl_PointSize = aSize * (1.0 + uSnowBoost * 0.45) * uPixelRatio * (230.0 / -mvPosition.z);
+    gl_PointSize = aSize * (1.0 + uSnowBoost * 0.45) * uPixelRatio * (240.0 / -mvPosition.z);
 
     float heightFade = smoothstep(-6.0, -3.5, pos.y) * smoothstep(8.0, 5.0, pos.y);
-    vAlpha = heightFade * min(1.0, 0.82 + uSnowBoost * 0.18);
+    vAlpha = heightFade * min(1.0, 0.85 + uSnowBoost * 0.15);
     vPhase = aPhase;
   }
 `;
@@ -151,16 +164,13 @@ const SNOW_FRAGMENT_SHADER = `
   void main() {
     vec2 uv = gl_PointCoord - vec2(0.5);
     float d = length(uv);
-    if (d > 0.5) discard;
+    if (d > 0.48) discard;
 
-    // 6-point subtle crystal glint + soft bokeh halo
-    float ang = atan(uv.y, uv.x) + vPhase;
-    float crystal = pow(abs(cos(ang * 3.0)), 6.0) * smoothstep(0.5, 0.05, d);
-    float bokeh = exp(-d * d * 9.5);
-    float alpha = (bokeh * 0.72 + crystal * 0.45) * vAlpha;
-
-    vec3 snowCol = mix(vec3(0.95, 0.98, 1.0), vec3(1.0, 0.86, 0.52), uGoldSnow);
-    gl_FragColor = vec4(snowCol, alpha);
+    // Hand-painted chalk/gouache snow dab with slightly irregular edge
+    float wobble = sin(atan(uv.y, uv.x) * 5.0 + vPhase) * 0.05;
+    float dab = smoothstep(0.46, 0.24, d + wobble);
+    vec3 snowCol = mix(vec3(0.98, 0.96, 0.91), vec3(0.98, 0.82, 0.44), uGoldSnow);
+    gl_FragColor = vec4(snowCol, dab * vAlpha);
   }
 `;
 
@@ -280,21 +290,11 @@ export default function ThreeChristmasTree({
     });
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, isPortrait ? 1.5 : 2));
+    renderer.setClearColor(0x000000, 0);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
+    renderer.toneMappingExposure = 1.08;
     container.appendChild(renderer.domElement);
     onRegisterCanvas?.(renderer.domElement);
-
-    // Post-processing HDR Bloom (balanced golden glow without washout)
-    const composer = new EffectComposer(renderer);
-    composer.addPass(new RenderPass(scene, camera));
-    const bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(width, height),
-      theme.bloomStrength || 0.62,
-      0.55,
-      0.38
-    );
-    composer.addPass(bloomPass);
 
     // Smooth 3D OrbitControls
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -325,16 +325,17 @@ export default function ThreeChristmasTree({
     coolRim.position.set(-3.5, 2.0, -3.0);
     scene.add(coolRim);
 
-    // Adaptive particle density: 32,000 on desktop, 16,000 on mobile/small screens
+    // Adaptive impasto brushstroke count: 18,000 on desktop, 10,000 on mobile
     const isMobile = width < 768;
-    const PARTICLE_COUNT = isMobile ? 16000 : 32000;
-    const FOLIAGE_SPLIT = isMobile ? 13900 : 27800;
+    const PARTICLE_COUNT = isMobile ? 10000 : 18000;
+    const FOLIAGE_SPLIT = isMobile ? 8600 : 15400;
     const positions = new Float32Array(PARTICLE_COUNT * 3);
     const galaxyPos = new Float32Array(PARTICLE_COUNT * 3);
     const heartPos = new Float32Array(PARTICLE_COUNT * 3);
     const colors = new Float32Array(PARTICLE_COUNT * 3);
     const sizes = new Float32Array(PARTICLE_COUNT);
     const phases = new Float32Array(PARTICLE_COUNT);
+    const angles = new Float32Array(PARTICLE_COUNT);
     const isLight = new Float32Array(PARTICLE_COUNT);
 
     const colCore = new THREE.Color(theme.pineCore);
@@ -370,14 +371,13 @@ export default function ThreeChristmasTree({
         colors[i3] = c.r;
         colors[i3 + 1] = c.g;
         colors[i3 + 2] = c.b;
-        sizes[i] = i % 6 === 0 ? 0.36 : 0.22;
+        sizes[i] = i % 5 === 0 ? 0.44 : 0.3;
         isLight[i] = 1.0;
       } else {
         const angle = Math.random() * Math.PI * 2;
         const radialFill = 0.12 + 0.88 * Math.pow(Math.random(), 0.48);
         const branchFlare = Math.max(0, tier) * 0.26 * t;
         const r = (coneR + branchFlare) * radialFill;
-        // Natural pine branch droop toward tips
         const droop = -0.2 * radialFill * t;
 
         x = Math.cos(angle) * r;
@@ -390,14 +390,14 @@ export default function ThreeChristmasTree({
           colors[i3] = c.r;
           colors[i3 + 1] = c.g;
           colors[i3 + 2] = c.b;
-          sizes[i] = 0.3;
+          sizes[i] = 0.38;
           isLight[i] = 1.0;
         } else {
           const c = colCore.clone().lerp(colTip, radialFill * 0.88 + Math.random() * 0.12);
           colors[i3] = c.r;
           colors[i3 + 1] = c.g;
           colors[i3 + 2] = c.b;
-          sizes[i] = 0.21 + Math.random() * 0.19;
+          sizes[i] = 0.42 + Math.random() * 0.36;
           isLight[i] = 0.0;
         }
       }
@@ -425,6 +425,7 @@ export default function ThreeChristmasTree({
       heartPos[i3 + 2] = (Math.random() - 0.5) * 1.15 * (1.0 - Math.abs(fill - 0.5));
 
       phases[i] = Math.random() * Math.PI * 2;
+      angles[i] = (Math.random() - 0.5) * Math.PI;
     }
 
     const treeGeo = new THREE.BufferGeometry();
@@ -434,6 +435,7 @@ export default function ThreeChristmasTree({
     treeGeo.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
     treeGeo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
     treeGeo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+    treeGeo.setAttribute('aAngle', new THREE.BufferAttribute(angles, 1));
     treeGeo.setAttribute('aIsLight', new THREE.BufferAttribute(isLight, 1));
 
     const treeMat = new THREE.ShaderMaterial({
@@ -441,7 +443,7 @@ export default function ThreeChristmasTree({
       fragmentShader: TREE_FRAGMENT_SHADER,
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
       uniforms: {
         uTime: { value: 0 },
         uMorph: { value: 0 },
@@ -455,6 +457,53 @@ export default function ThreeChristmasTree({
 
     const treePoints = new THREE.Points(treeGeo, treeMat);
     scene.add(treePoints);
+
+    // Hand-Drawn 3D Chalk / Ink Doodle Sketch Contour Lines around the tree
+    const sketchGroup = new THREE.Group();
+    scene.add(sketchGroup);
+    const sketchMat = new THREE.LineBasicMaterial({
+      color: theme.sketchColor || '#f7e7c4',
+      transparent: true,
+      opacity: 0.48,
+    });
+    const sketchGeos = [];
+
+    // 3 loose hand-sketched spiral doodle contours
+    for (let s = 0; s < 3; s++) {
+      const pts = [];
+      const steps = 160;
+      for (let k = 0; k <= steps; k++) {
+        const u = k / steps;
+        const y = 3.12 - u * 5.85;
+        const r = Math.pow(u, 0.85) * 2.86 + 0.08 + (Math.random() - 0.5) * 0.14;
+        const ang = u * Math.PI * 2 * 5.2 + (s * Math.PI * 2) / 3;
+        pts.push(
+          new THREE.Vector3(
+            Math.cos(ang) * r + (Math.random() - 0.5) * 0.06,
+            y + (Math.random() - 0.5) * 0.07,
+            Math.sin(ang) * r + (Math.random() - 0.5) * 0.06
+          )
+        );
+      }
+      const g = new THREE.BufferGeometry().setFromPoints(pts);
+      sketchGeos.push(g);
+      sketchGroup.add(new THREE.Line(g, sketchMat));
+    }
+
+    // 8 sketchy vertical cone construction lines (drafting aesthetic)
+    for (let v = 0; v < 8; v++) {
+      const baseAng = (v * Math.PI * 2) / 8 + (Math.random() - 0.5) * 0.12;
+      const pts = [];
+      for (let k = 0; k <= 18; k++) {
+        const u = k / 18;
+        const y = 3.18 - u * 5.95;
+        const r = Math.pow(u, 0.85) * 2.88 + (Math.random() - 0.5) * 0.11;
+        pts.push(new THREE.Vector3(Math.cos(baseAng) * r, y, Math.sin(baseAng) * r));
+      }
+      const g = new THREE.BufferGeometry().setFromPoints(pts);
+      sketchGeos.push(g);
+      sketchGroup.add(new THREE.Line(g, sketchMat));
+    }
 
     // 3D Sculpted North Star at Apex
     const starGroup = new THREE.Group();
@@ -1012,7 +1061,6 @@ export default function ThreeChristmasTree({
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
-      composer.setSize(w, h);
     };
     window.addEventListener('resize', onResize);
 
@@ -1058,7 +1106,7 @@ export default function ThreeChristmasTree({
         starMat.color.set(data.theme.warmWhite);
         starMat.emissive.set(data.theme.goldLight);
         ringMat.color.set(data.theme.goldLight);
-        bloomPass.strength = data.theme.bloomStrength || 0.42;
+        sketchMat.color.set(data.theme.sketchColor || '#f7e7c4');
         lastWishLen = data.wishes.length;
         lastThemeId = data.theme.id;
       }
@@ -1174,6 +1222,7 @@ export default function ThreeChristmasTree({
       starGroup.scale.setScalar(hoveredMesh === starGroup ? starPulse * 1.2 : starPulse);
       const hideTreeProps = treeMat.uniforms.uMorph.value > 0.65 || treeMat.uniforms.uHeart.value > 0.35;
       starGroup.visible = !hideTreeProps;
+      sketchGroup.visible = !hideTreeProps && treeCascadeEase > 0.4;
       ornamentGroup.visible = !hideTreeProps && treeCascadeEase > 0.45;
       giftGroup.visible = !hideTreeProps && treeCascadeEase > 0.6;
       snowmanGroup.visible = !hideTreeProps && treeCascadeEase > 0.65;
@@ -1226,7 +1275,7 @@ export default function ThreeChristmasTree({
       }
 
       controls.update();
-      composer.render();
+      renderer.render(scene, camera);
       raf = requestAnimationFrame(animate);
     };
     raf = requestAnimationFrame(animate);
@@ -1248,6 +1297,8 @@ export default function ThreeChristmasTree({
       ringMat.dispose();
       fwGeo.dispose();
       fwMat.dispose();
+      sketchGeos.forEach((g) => g.dispose());
+      sketchMat.dispose();
       orbitalRings.forEach((o) => {
         o.geo.dispose();
         o.mat.dispose();

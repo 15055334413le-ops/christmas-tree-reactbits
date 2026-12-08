@@ -38,9 +38,9 @@ import {
 
 const THEME_KEYS = Object.keys(THEMES);
 const BG_STYLES = [
-  { id: 'aurora', label: '极光流萤 Aurora' },
-  { id: 'prism', label: '水晶棱镜 Prism' },
-  { id: 'cosmos', label: '深空星轨 Cosmos' },
+  { id: 'aurora', label: '星夜油画 Starry Oil' },
+  { id: 'prism', label: '水粉晕染 Gouache' },
+  { id: 'cosmos', label: '炭笔草稿 Sketchbook' },
 ];
 const WISH_CHARMS = ['⭐', '❄️', '🔔', '🎁', '🦌'];
 const XMAS_QUOTES = [
@@ -285,10 +285,7 @@ export default function App() {
       }
     });
 
-    ctx.save();
-    ctx.globalCompositeOperation = 'screen';
     ctx.drawImage(treeCanvas, 0, 0, w, h);
-    ctx.restore();
 
     // Editorial holiday card typography watermark
     ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
@@ -458,8 +455,8 @@ export default function App() {
           }}
         />
 
-        {/* Part 3: Fullscreen 3D WebGL HDR Christmas Tree */}
-        <div className="relative z-10 h-full w-full mix-blend-screen">
+        {/* Part 3: Fullscreen 3D Impasto Oil & Sketch Christmas Tree */}
+        <div className="relative z-10 h-full w-full">
           <ThreeChristmasTree
             theme={theme}
             mode={mode}
