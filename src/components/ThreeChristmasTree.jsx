@@ -587,6 +587,67 @@ export default function ThreeChristmasTree({
     floor.position.y = -2.85;
     scene.add(floor);
 
+    // 3D Particle Accumulated Ground Snow (undulating sparkling snowdrift)
+    const GROUND_SNOW_COUNT = isMobile ? 1800 : 3400;
+    const gsPos = new Float32Array(GROUND_SNOW_COUNT * 3);
+    const gsPhase = new Float32Array(GROUND_SNOW_COUNT);
+    const gsSize = new Float32Array(GROUND_SNOW_COUNT);
+    for (let i = 0; i < GROUND_SNOW_COUNT; i++) {
+      const r = Math.pow(Math.random(), 0.62) * 5.6;
+      const ang = Math.random() * Math.PI * 2;
+      const gx = Math.cos(ang) * r;
+      const gz = Math.sin(ang) * r;
+      // Soft snow mound near tree base + gentle natural drifts
+      const mound = Math.exp(-r * r * 0.18) * 0.24;
+      const drift = Math.sin(gx * 0.9) * Math.cos(gz * 0.85) * 0.11;
+      gsPos[i * 3] = gx;
+      gsPos[i * 3 + 1] = -2.86 + mound + drift + Math.random() * 0.06;
+      gsPos[i * 3 + 2] = gz;
+      gsPhase[i] = Math.random() * Math.PI * 2;
+      gsSize[i] = 0.14 + Math.random() * 0.22;
+    }
+    const groundSnowGeo = new THREE.BufferGeometry();
+    groundSnowGeo.setAttribute('position', new THREE.BufferAttribute(gsPos, 3));
+    groundSnowGeo.setAttribute('aPhase', new THREE.BufferAttribute(gsPhase, 1));
+    groundSnowGeo.setAttribute('aSize', new THREE.BufferAttribute(gsSize, 1));
+
+    const groundSnowMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uTime: { value: 0 },
+        uPixelRatio: { value: Math.min(window.devicePixelRatio, isPortrait ? 1.5 : 2) },
+      },
+      vertexShader: `
+        uniform float uTime;
+        uniform float uPixelRatio;
+        attribute float aPhase;
+        attribute float aSize;
+        varying float vAlpha;
+        void main() {
+          vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * mvPosition;
+          float r = length(position.xz);
+          float edgeFade = smoothstep(5.6, 1.8, r);
+          float sparkle = 0.62 + 0.38 * sin(uTime * 1.8 + aPhase);
+          gl_PointSize = aSize * uPixelRatio * (210.0 / -mvPosition.z);
+          vAlpha = edgeFade * sparkle * 0.72;
+        }
+      `,
+      fragmentShader: `
+        varying float vAlpha;
+        void main() {
+          float d = length(gl_PointCoord - vec2(0.5));
+          if (d > 0.5) discard;
+          float soft = exp(-d * d * 10.0);
+          gl_FragColor = vec4(1.0, 1.0, 1.0, soft * vAlpha);
+        }
+      `,
+    });
+    const groundSnowPoints = new THREE.Points(groundSnowGeo, groundSnowMat);
+    scene.add(groundSnowPoints);
+
     // Glowing Concentric Orbital Rings on the Floor
     const orbitalRings = [];
     [2.85, 3.65, 4.55].forEach((r, idx) => {
@@ -949,6 +1010,7 @@ export default function ThreeChristmasTree({
       treeMat.uniforms.uIntro.value = treeCascadeEase;
       treeMat.uniforms.uTime.value = elapsed;
       snowMat.uniforms.uTime.value = elapsed;
+      groundSnowMat.uniforms.uTime.value = elapsed;
       treeMat.uniforms.uMorph.value += (data.targetMorph - treeMat.uniforms.uMorph.value) * 0.045;
       treeMat.uniforms.uHeart.value += (data.targetHeart - treeMat.uniforms.uHeart.value) * 0.055;
 
@@ -1023,6 +1085,7 @@ export default function ThreeChristmasTree({
       const hideTreeProps = treeMat.uniforms.uMorph.value > 0.65 || treeMat.uniforms.uHeart.value > 0.35;
       starGroup.visible = !hideTreeProps;
       ornamentGroup.visible = !hideTreeProps && treeCascadeEase > 0.45;
+      groundSnowPoints.visible = !hideTreeProps && treeCascadeEase > 0.35;
 
       for (let i = 0; i < ornamentMeshes.length; i++) {
         const m = ornamentMeshes[i];
@@ -1084,6 +1147,8 @@ export default function ThreeChristmasTree({
       treeMat.dispose();
       snowGeo.dispose();
       snowMat.dispose();
+      groundSnowGeo.dispose();
+      groundSnowMat.dispose();
       bgStarGeo.dispose();
       bgStarMat.dispose();
       ringGeo.dispose();
