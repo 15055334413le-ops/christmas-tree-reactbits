@@ -506,7 +506,6 @@ export default function App() {
             setNoteOpen(false);
             setMode('tree');
             setHeartMode(true);
-            setGoldSnow(true);
             playStarBurst();
             setBurstSignal((s) => s + 1);
             const loveId = `love-${Date.now()}`;

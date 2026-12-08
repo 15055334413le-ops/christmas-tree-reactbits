@@ -159,8 +159,7 @@ const SNOW_FRAGMENT_SHADER = `
     float bokeh = exp(-d * d * 9.5);
     float alpha = (bokeh * 0.72 + crystal * 0.45) * vAlpha;
 
-    vec3 snowCol = mix(vec3(0.95, 0.98, 1.0), vec3(1.0, 0.86, 0.52), uGoldSnow);
-    gl_FragColor = vec4(snowCol, alpha);
+    gl_FragColor = vec4(1.0, 1.0, 1.0, alpha);
   }
 `;
 
