@@ -629,12 +629,25 @@ export default function App() {
               transform: hudVisible ? 'translateY(0px)' : 'translateY(-14px)',
             }}
           >
-            <div>
+            <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setOilTreeOpen(true);
+                  playChime(5, 0.1);
+                }}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-amber-300/35 bg-[#0b1020]/65 px-3.5 py-1.5 text-xs font-medium text-amber-100 shadow-lg backdrop-blur-xl transition hover:border-amber-200/65 hover:bg-[#0b1020]/85"
+                style={{ boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.28), 0 8px 24px rgba(0,0,0,0.45)' }}
+              >
+                <Brush size={13} className="text-amber-300" />
+                <span>3D 油画圣诞树</span>
+              </button>
+
               {isMusicPlaying && (
                 <button
                   type="button"
                   onClick={nextCarol}
-                  className="pointer-events-auto inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[10px] font-mono text-white/90 backdrop-blur-xl transition hover:bg-white/20"
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-mono text-white/90 backdrop-blur-xl transition hover:bg-white/20"
                 >
                   <Music size={11} style={{ color: theme.accent }} />
                   <span>{CAROLS[carolIdx].name}</span>
