@@ -547,54 +547,122 @@ export default function InteractiveStoryIntro({
         ctx.translate(cx + exitX, cy + exitY);
         ctx.rotate(exitRot);
 
-        const baseCardW = Math.min(270, w * 0.72);
-        const baseCardH = 220;
+        const baseCardW = Math.min(276, w * 0.74);
+        const baseCardH = 224;
 
-        // 1. Envelope back layer (appears as letter begins to fold)
-        const envW = baseCardW + 18;
-        const envH = 148;
+        // 1. Luxury Envelope Back Body + Open Shimmering Inner Liner (appears as letter begins to fold)
+        const envW = baseCardW + 24;
+        const envH = 160;
+        const topY = -envH / 2 + 24;
+        const botY = envH / 2 + 24;
+
         if (envAppearP > 0.01) {
           ctx.save();
           ctx.globalAlpha = envAppearP * exitAlpha;
-          ctx.fillStyle = '#1b1d29';
-          ctx.strokeStyle = `${accentColor}88`;
-          ctx.lineWidth = 1.6;
+
+          // Deep ambient drop shadow behind envelope
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+          ctx.shadowBlur = 32;
+          ctx.shadowOffsetY = 14;
+
+          // Back envelope body (rich midnight velvet-navy paper stock)
+          const backGrad = ctx.createLinearGradient(-envW / 2, topY, envW / 2, botY);
+          backGrad.addColorStop(0, '#222940');
+          backGrad.addColorStop(0.55, '#171c2e');
+          backGrad.addColorStop(1, '#101422');
+          ctx.fillStyle = backGrad;
           ctx.beginPath();
-          ctx.roundRect(-envW / 2, -envH / 2 + 24, envW, envH, 10);
+          ctx.roundRect(-envW / 2, topY, envW, envH, 9);
           ctx.fill();
-          ctx.stroke();
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetY = 0;
+
+          // Open upper flap back-side with warm champagne-gold starlight liner (visible before flap folds past horizontal)
+          if (flapCloseP < 0.48) {
+            const openTipY = topY - envH * 0.44 * (1 - flapCloseP * 2.08);
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(-envW / 2 + 2, topY + 1);
+            ctx.lineTo(0, openTipY);
+            ctx.lineTo(envW / 2 - 2, topY + 1);
+            ctx.closePath();
+
+            const linerGrad = ctx.createLinearGradient(0, openTipY, 0, topY);
+            linerGrad.addColorStop(0, '#5a3a26');
+            linerGrad.addColorStop(0.5, '#3b2420');
+            linerGrad.addColorStop(1, '#24151b');
+            ctx.fillStyle = linerGrad;
+            ctx.fill();
+
+            // Inner gold-foil hairline trim on liner
+            ctx.strokeStyle = 'rgba(245, 208, 128, 0.42)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            // Subtle gold foil starlight dots inside the liner
+            ctx.clip();
+            ctx.fillStyle = 'rgba(254, 240, 199, 0.36)';
+            for (let si = -4; si <= 4; si++) {
+              const sx = si * 24;
+              const sy = topY - 12 - Math.abs(si % 2) * 14;
+              ctx.beginPath();
+              ctx.arc(sx, sy, 1.15, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
+          }
+
           ctx.restore();
         }
 
-        // 2. Letter Paper with the hand-holding doodles drawn directly onto it!
+        // 2. Refined Parchment Letter Sheet with Gold Hairline Border & Fold Crease
         const paperScaleY = 1 - foldP * 0.52;
         const paperShiftY = foldP * 32;
         if (paperP > 0.01) {
           ctx.save();
           ctx.translate(0, paperShiftY);
           ctx.scale(1, paperScaleY);
-          ctx.globalAlpha = paperP * exitAlpha * (1 - flapCloseP * 0.75);
+          ctx.globalAlpha = paperP * exitAlpha * (1 - flapCloseP * 0.78);
 
-          // Warm parchment-ivory letter sheet
-          ctx.fillStyle = '#fdf8ee';
+          // Warm cream-to-ivory parchment gradient
+          const paperGrad = ctx.createLinearGradient(-baseCardW / 2, -baseCardH / 2, baseCardW / 2, baseCardH / 2);
+          paperGrad.addColorStop(0, '#fffdf7');
+          paperGrad.addColorStop(0.6, '#fbf3e4');
+          paperGrad.addColorStop(1, '#f3e5cc');
+          ctx.fillStyle = paperGrad;
           ctx.shadowColor = 'rgba(0,0,0,0.45)';
           ctx.shadowBlur = 24;
           ctx.beginPath();
-          ctx.roundRect(-baseCardW / 2, -baseCardH / 2, baseCardW, baseCardH, 8);
+          ctx.roundRect(-baseCardW / 2, -baseCardH / 2, baseCardW, baseCardH, 7);
           ctx.fill();
           ctx.shadowBlur = 0;
 
-          // Subtle ruled letter lines & header
-          ctx.strokeStyle = 'rgba(180, 155, 110, 0.28)';
+          // Delicate gold stationery inner border
+          ctx.strokeStyle = 'rgba(186, 148, 86, 0.42)';
           ctx.lineWidth = 1;
-          for (let ly = -65; ly <= 75; ly += 28) {
+          ctx.strokeRect(-baseCardW / 2 + 9, -baseCardH / 2 + 9, baseCardW - 18, baseCardH - 18);
+
+          // Subtle ruled letter lines & header
+          ctx.strokeStyle = 'rgba(180, 150, 102, 0.22)';
+          ctx.lineWidth = 0.9;
+          for (let ly = -58; ly <= 78; ly += 27) {
             ctx.beginPath();
-            ctx.moveTo(-baseCardW / 2 + 22, ly);
-            ctx.lineTo(baseCardW / 2 - 22, ly);
+            ctx.moveTo(-baseCardW / 2 + 24, ly);
+            ctx.lineTo(baseCardW / 2 - 24, ly);
             ctx.stroke();
           }
 
-          ctx.fillStyle = '#8c6d46';
+          // Subtle horizontal fold shadow as paper folds into envelope
+          if (foldP > 0.05) {
+            const creaseGrad = ctx.createLinearGradient(0, -14, 0, 14);
+            creaseGrad.addColorStop(0, 'rgba(120, 90, 50, 0)');
+            creaseGrad.addColorStop(0.5, `rgba(110, 82, 46, ${foldP * 0.22})`);
+            creaseGrad.addColorStop(1, 'rgba(120, 90, 50, 0)');
+            ctx.fillStyle = creaseGrad;
+            ctx.fillRect(-baseCardW / 2, -14, baseCardW, 28);
+          }
+
+          ctx.fillStyle = '#82613b';
           ctx.font = 'italic 14px Georgia, serif';
           ctx.textAlign = 'center';
           ctx.fillText(`Dear ${a.herName}, Merry Christmas`, 0, -82);
@@ -630,62 +698,215 @@ export default function InteractiveStoryIntro({
           ctx.restore();
         }
 
-        // 4. Envelope Front Pocket + Closing Triangular Flap + Wax Seal
+        // 4. Sculpted Multi-Panel Front Envelope + Gold Foil Piping + 3D Hand-Stamped Wax Seal
         if (envAppearP > 0.01) {
           ctx.save();
           ctx.globalAlpha = envAppearP * exitAlpha;
-          const topY = -envH / 2 + 24;
-          const botY = envH / 2 + 24;
 
-          // Envelope front V-pocket
-          ctx.fillStyle = '#232636';
-          ctx.strokeStyle = `${accentColor}99`;
-          ctx.lineWidth = 1.4;
+          // Clip all front pocket panels neatly to the rounded envelope silhouette
+          ctx.save();
+          ctx.beginPath();
+          ctx.roundRect(-envW / 2, topY, envW, envH, 9);
+          ctx.clip();
+
+          // Left side wing flap (lit softly from top-left)
+          const leftWingGrad = ctx.createLinearGradient(-envW / 2, topY, 0, topY + envH * 0.55);
+          leftWingGrad.addColorStop(0, '#2a324d');
+          leftWingGrad.addColorStop(1, '#1d2338');
+          ctx.fillStyle = leftWingGrad;
+          ctx.beginPath();
+          ctx.moveTo(-envW / 2, topY);
+          ctx.lineTo(0, topY + envH * 0.53);
+          ctx.lineTo(-envW / 2, botY);
+          ctx.closePath();
+          ctx.fill();
+
+          // Right side wing flap (slightly deeper shade for 3D depth)
+          const rightWingGrad = ctx.createLinearGradient(envW / 2, topY, 0, topY + envH * 0.55);
+          rightWingGrad.addColorStop(0, '#232a42');
+          rightWingGrad.addColorStop(1, '#171c2e');
+          ctx.fillStyle = rightWingGrad;
+          ctx.beginPath();
+          ctx.moveTo(envW / 2, topY);
+          ctx.lineTo(0, topY + envH * 0.53);
+          ctx.lineTo(envW / 2, botY);
+          ctx.closePath();
+          ctx.fill();
+
+          // Subtle crease shadow cast by bottom overlapping flap
+          ctx.save();
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.42)';
+          ctx.shadowBlur = 10;
+          ctx.shadowOffsetY = -3;
+
+          // Bottom overlapping trapezoid flap
+          const botFlapGrad = ctx.createLinearGradient(0, topY + envH * 0.42, 0, botY);
+          botFlapGrad.addColorStop(0, '#2c3452');
+          botFlapGrad.addColorStop(0.55, '#202740');
+          botFlapGrad.addColorStop(1, '#171d31');
+          ctx.fillStyle = botFlapGrad;
+          ctx.beginPath();
+          ctx.moveTo(-envW / 2, botY);
+          ctx.lineTo(-envW * 0.14, topY + envH * 0.45);
+          ctx.quadraticCurveTo(0, topY + envH * 0.39, envW * 0.14, topY + envH * 0.45);
+          ctx.lineTo(envW / 2, botY);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+
+          // Delicate gold foil crease accent along side & bottom fold lines
+          ctx.strokeStyle = 'rgba(245, 208, 128, 0.24)';
+          ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.moveTo(-envW / 2, topY);
           ctx.lineTo(0, topY + envH * 0.52);
           ctx.lineTo(envW / 2, topY);
-          ctx.lineTo(envW / 2, botY);
-          ctx.lineTo(-envW / 2, botY);
-          ctx.closePath();
-          ctx.fill();
           ctx.stroke();
 
-          // Top Flap folding shut
-          const flapTipY = topY - envH * 0.42 + flapCloseP * (envH * 0.96);
-          ctx.fillStyle = '#2a2e42';
           ctx.beginPath();
-          ctx.moveTo(-envW / 2, topY);
-          ctx.lineTo(0, flapTipY);
-          ctx.lineTo(envW / 2, topY);
-          ctx.closePath();
-          ctx.fill();
+          ctx.moveTo(-envW / 2, botY);
+          ctx.lineTo(-envW * 0.14, topY + envH * 0.45);
+          ctx.quadraticCurveTo(0, topY + envH * 0.39, envW * 0.14, topY + envH * 0.45);
+          ctx.lineTo(envW / 2, botY);
           ctx.stroke();
 
-          // Wax seal once flap closes (vector 4-point star emblem)
-          if (flapCloseP > 0.65) {
-            const sealScale = (flapCloseP - 0.65) / 0.35;
-            const sy = topY + envH * 0.5;
-            ctx.fillStyle = '#be123c';
-            ctx.shadowColor = accentColor;
-            ctx.shadowBlur = 16;
+          // Subtle gold foil typography & tiny star mark on bottom-right of envelope
+          ctx.fillStyle = 'rgba(245, 208, 128, 0.42)';
+          ctx.font = 'italic 9.5px Georgia, serif';
+          ctx.textAlign = 'right';
+          ctx.fillText('Winter Solstice · Dec 25', envW / 2 - 14, botY - 11);
+
+          // Top Flap folding shut (only rendered on front once it crosses horizontal at flapCloseP >= 0.45)
+          if (flapCloseP >= 0.45) {
+            const closeT = (flapCloseP - 0.45) / 0.55;
+            const flapTipY = topY + closeT * (envH * 0.56);
+
+            // Dynamic shadow cast by closing flap onto the envelope pocket
+            ctx.save();
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.52)';
+            ctx.shadowBlur = 14;
+            ctx.shadowOffsetY = 5;
+
+            const topFlapGrad = ctx.createLinearGradient(0, topY, 0, flapTipY);
+            topFlapGrad.addColorStop(0, '#323b5c');
+            topFlapGrad.addColorStop(0.65, '#252c47');
+            topFlapGrad.addColorStop(1, '#1d2338');
+            ctx.fillStyle = topFlapGrad;
             ctx.beginPath();
-            ctx.arc(0, sy, 14 * sealScale, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.shadowBlur = 0;
-            ctx.fillStyle = '#fef3c7';
-            const sr = 6.5 * sealScale;
-            ctx.beginPath();
-            ctx.moveTo(0, sy - sr);
-            ctx.lineTo(sr * 0.25, sy - sr * 0.25);
-            ctx.lineTo(sr, sy);
-            ctx.lineTo(sr * 0.25, sy + sr * 0.25);
-            ctx.lineTo(0, sy + sr);
-            ctx.lineTo(-sr * 0.25, sy + sr * 0.25);
-            ctx.lineTo(-sr, sy);
-            ctx.lineTo(-sr * 0.25, sy - sr * 0.25);
+            ctx.moveTo(-envW / 2, topY);
+            ctx.lineTo(-10, flapTipY - 5);
+            ctx.quadraticCurveTo(0, flapTipY + 2, 10, flapTipY - 5);
+            ctx.lineTo(envW / 2, topY);
             ctx.closePath();
             ctx.fill();
+            ctx.restore();
+
+            // Double champagne-gold foil piping along the closing triangular flap
+            ctx.strokeStyle = 'rgba(245, 208, 128, 0.62)';
+            ctx.lineWidth = 1.25;
+            ctx.beginPath();
+            ctx.moveTo(-envW / 2 + 2, topY + 1);
+            ctx.lineTo(-10, flapTipY - 5);
+            ctx.quadraticCurveTo(0, flapTipY + 2, 10, flapTipY - 5);
+            ctx.lineTo(envW / 2 - 2, topY + 1);
+            ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(245, 208, 128, 0.24)';
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            ctx.moveTo(-envW / 2 + 12, topY + 4);
+            ctx.lineTo(-8, flapTipY - 12);
+            ctx.quadraticCurveTo(0, flapTipY - 6, 8, flapTipY - 12);
+            ctx.lineTo(envW / 2 - 12, topY + 4);
+            ctx.stroke();
+          }
+
+          ctx.restore(); // end rounded envelope clip
+
+          // Outer gold foil rim border around the entire envelope
+          ctx.strokeStyle = 'rgba(245, 208, 128, 0.55)';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.roundRect(-envW / 2, topY, envW, envH, 9);
+          ctx.stroke();
+
+          // 5. Hand-Poured 3D Sculpted Crimson Wax Seal with Embossed 8-Point North Star
+          if (flapCloseP > 0.65) {
+            const sealScale = easeOutCubic((flapCloseP - 0.65) / 0.35);
+            const sy = topY + envH * 0.53;
+            const baseR = 16.5 * sealScale;
+
+            ctx.save();
+            ctx.translate(0, sy);
+
+            // Soft warm halo + contact shadow underneath the wax seal
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+            ctx.shadowBlur = 10;
+            ctx.shadowOffsetY = 3;
+
+            // Organic hand-poured molten wax outer rim (gentle irregular scallop)
+            const waxGrad = ctx.createRadialGradient(-baseR * 0.28, -baseR * 0.32, baseR * 0.1, 0, 0, baseR * 1.15);
+            waxGrad.addColorStop(0, '#e11d48');
+            waxGrad.addColorStop(0.55, '#9f1239');
+            waxGrad.addColorStop(1, '#680b24');
+            ctx.fillStyle = waxGrad;
+            ctx.beginPath();
+            for (let aIdx = 0; aIdx <= 36; aIdx++) {
+              const ang = (aIdx / 36) * Math.PI * 2;
+              const wobble = 1 + Math.sin(ang * 5) * 0.045 + Math.cos(ang * 3 + 1.1) * 0.035;
+              const rx = Math.cos(ang) * baseR * wobble;
+              const ry = Math.sin(ang) * baseR * wobble;
+              if (aIdx === 0) ctx.moveTo(rx, ry);
+              else ctx.lineTo(rx, ry);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.shadowOffsetY = 0;
+
+            // Recessed stamped inner circle ridge (3D bevel)
+            ctx.strokeStyle = 'rgba(255, 205, 215, 0.38)';
+            ctx.lineWidth = 1.2 * sealScale;
+            ctx.beginPath();
+            ctx.arc(0, 0, baseR * 0.72, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(70, 5, 22, 0.55)';
+            ctx.lineWidth = 1.0 * sealScale;
+            ctx.beginPath();
+            ctx.arc(0, 0.7 * sealScale, baseR * 0.66, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Embossed champagne-gold 8-point North Star emblem in center
+            ctx.fillStyle = '#fde68a';
+            ctx.shadowColor = 'rgba(253, 230, 138, 0.65)';
+            ctx.shadowBlur = 8;
+            const sr = 7.4 * sealScale;
+            const drawStar = (outerR, innerR, rot = 0) => {
+              ctx.beginPath();
+              for (let k = 0; k < 8; k++) {
+                const rad = k % 2 === 0 ? outerR : innerR;
+                const ang = rot + (k * Math.PI) / 4;
+                const px = Math.cos(ang) * rad;
+                const py = Math.sin(ang) * rad;
+                if (k === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+              }
+              ctx.closePath();
+              ctx.fill();
+            };
+            drawStar(sr, sr * 0.24, -Math.PI / 2);
+            ctx.globalAlpha = envAppearP * exitAlpha * 0.72;
+            drawStar(sr * 0.62, sr * 0.18, -Math.PI / 4);
+
+            // Tiny glossy specular highlight on top-left of wax bead
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = 'rgba(255, 240, 245, 0.42)';
+            ctx.beginPath();
+            ctx.ellipse(-baseR * 0.36, -baseR * 0.38, baseR * 0.22, baseR * 0.11, -0.65, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
           }
           ctx.restore();
         }
