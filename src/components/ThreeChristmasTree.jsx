@@ -133,9 +133,10 @@ const TREE_VERTEX_SHADER = `
     }
 
     vec3 baseTarget = mix(treePos, nebulaPos, uMorph);
-    // Heart morph with gentle heartbeat scale pulse
-    float heartBeat = 1.0 + sin(uTime * 3.6) * 0.045;
-    vec3 targetPos = mix(baseTarget, aHeartPos * heartBeat, uHeart);
+    // 3D Sculpted Name morph with gentle starlight float
+    float nameFloat = sin(uTime * 1.4 + aPhase * 0.4) * 0.035;
+    vec3 nameTarget = aHeartPos + vec3(0.0, nameFloat, 0.0);
+    vec3 targetPos = mix(baseTarget, nameTarget, uHeart);
 
     // One-Take Opening: cascades downward from the apex star (y=3.1 -> y=-2.7)
     float cascadeT = clamp((3.2 - targetPos.y) / 6.0, 0.0, 1.0); // 0 at apex, 1 at base
@@ -182,8 +183,8 @@ const TREE_VERTEX_SHADER = `
 
     gl_PointSize = aSize * sizeBoost * twinkle * uPixelRatio * (248.0 / -mvPosition.z);
 
-    vec3 heartCol = mix(vec3(1.0, 0.45, 0.62), vec3(1.0, 0.85, 0.65), aIsLight);
-    vec3 mixedCol = mix(aColor, heartCol, uHeart * 0.82);
+    vec3 nameCol = mix(vec3(1.0, 0.84, 0.46), vec3(1.0, 0.97, 0.88), aIsLight);
+    vec3 mixedCol = mix(aColor, nameCol, uHeart * 0.88);
     vColor = mix(mixedCol, vec3(1.0, 0.95, 0.80), waveHit * 0.65 + igniteFlash * 0.65 + garlandWave * 0.48);
     vAlpha = (aIsLight > 0.5 ? 0.92 : (aRole > 1.5 && aRole < 2.5 ? 0.86 : 0.78)) * twinkle * localIntro;
     vIsLight = aIsLight;
@@ -284,9 +285,55 @@ const SNOW_FRAGMENT_SHADER = `
   }
 `;
 
+function sample3DNamePositions(text, count, outArray) {
+  const label = (text || '').trim() || 'Merry Xmas';
+  const off = document.createElement('canvas');
+  const ctx = off.getContext('2d');
+  const fontSize = label.length <= 3 ? 132 : label.length <= 6 ? 104 : 82;
+  const font = `700 ${fontSize}px "PingFang SC", "Microsoft YaHei", "Space Grotesk", sans-serif`;
+  ctx.font = font;
+  const tw = Math.max(64, Math.ceil(ctx.measureText(label).width + 48));
+  const th = Math.max(64, Math.ceil(fontSize * 1.55));
+  off.width = tw;
+  off.height = th;
+
+  ctx.font = font;
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, tw / 2, th / 2);
+
+  const img = ctx.getImageData(0, 0, tw, th).data;
+  const pts = [];
+  const step = tw > 420 ? 3 : 2;
+  for (let y = 0; y < th; y += step) {
+    for (let x = 0; x < tw; x += step) {
+      if (img[(y * tw + x) * 4 + 3] > 110) {
+        pts.push([x - tw / 2, th / 2 - y]);
+      }
+    }
+  }
+
+  if (pts.length === 0) {
+    pts.push([0, 0]);
+  }
+
+  // Fit cleanly within [-3.5, +3.5] horizontally and [-1.2, +2.0] vertically
+  const scale = Math.min(6.8 / tw, 2.5 / th);
+  for (let i = 0; i < count; i++) {
+    const pt = pts[i % pts.length];
+    const i3 = i * 3;
+    const jitter = 0.032;
+    outArray[i3] = pt[0] * scale + (Math.random() - 0.5) * jitter;
+    outArray[i3 + 1] = pt[1] * scale + 0.55 + (Math.random() - 0.5) * jitter;
+    outArray[i3 + 2] = (Math.random() - 0.5) * 0.34;
+  }
+}
+
 export default function ThreeChristmasTree({
   theme,
   mode = 'tree',
+  herName = '',
   wishes = [],
   burstSignal = 0,
   beatPulse = 0,
@@ -313,6 +360,7 @@ export default function ThreeChristmasTree({
   const controlsDataRef = useRef({
     targetMorph: 0,
     targetHeart: 0,
+    herName: '',
     cinemaMode: false,
     cinemaTime: 0,
     waveProgress: 0,
@@ -337,7 +385,8 @@ export default function ThreeChristmasTree({
   });
 
   controlsDataRef.current.targetMorph = mode === 'galaxy' ? 1 : 0;
-  controlsDataRef.current.targetHeart = heartMode ? 1 : 0;
+  controlsDataRef.current.targetHeart = heartMode || mode === 'name' ? 1 : 0;
+  controlsDataRef.current.herName = herName;
   controlsDataRef.current.cinemaMode = cinemaMode;
   controlsDataRef.current.introPaused = introPaused;
   controlsDataRef.current.goldSnow = goldSnow ? 1 : 0;
@@ -696,18 +745,11 @@ export default function ThreeChristmasTree({
       galaxyPos[i3 + 1] = 0.4 + (Math.random() - 0.5) * 2.8;
       galaxyPos[i3 + 2] = Math.sin(gAngle) * gRadius;
 
-      // Volumetric 3D Heart target
-      const ht = Math.random() * Math.PI * 2;
-      const fill = Math.pow(Math.random(), 0.42);
-      const hx = 16 * Math.pow(Math.sin(ht), 3);
-      const hy = 13 * Math.cos(ht) - 5 * Math.cos(2 * ht) - 2 * Math.cos(3 * ht) - Math.cos(4 * ht);
-      const hScale = 0.16 * fill;
-      heartPos[i3] = hx * hScale;
-      heartPos[i3 + 1] = hy * hScale + 0.55;
-      heartPos[i3 + 2] = (Math.random() - 0.5) * 1.15 * (1.0 - Math.abs(fill - 0.5));
-
       phases[i] = Math.random() * Math.PI * 2;
     }
+
+    // Populate 3D Name Morph target positions for all particles
+    sample3DNamePositions(controlsDataRef.current.herName || 'Merry Xmas', PARTICLE_COUNT, heartPos);
 
     const sharedTreeUniforms = {
       uTime: { value: 0 },
@@ -1518,9 +1560,10 @@ export default function ThreeChristmasTree({
     };
     window.addEventListener('resize', onResize);
 
-    // Track changes in wishes/theme to update scene dynamically
+    // Track changes in wishes/theme/herName to update scene dynamically
     let lastWishLen = wishes.length;
     let lastThemeId = theme.id;
+    let lastHerName = controlsDataRef.current.herName || '';
 
     let raf = 0;
     const clock = new THREE.Clock();
@@ -1529,6 +1572,14 @@ export default function ThreeChristmasTree({
       const dt = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.elapsedTime;
       const data = controlsDataRef.current;
+
+      // Update 3D Name morph particle coordinates if herName changed
+      if ((data.herName || '') !== lastHerName) {
+        lastHerName = data.herName || '';
+        sample3DNamePositions(lastHerName || 'Merry Xmas', PARTICLE_COUNT, heartPos);
+        foliageGeo.attributes.aHeartPos.needsUpdate = true;
+        lightsGeo.attributes.aHeartPos.needsUpdate = true;
+      }
 
       // Rebuild ornaments and particle colors if wishes or theme changed
       if (data.wishes.length !== lastWishLen || data.theme.id !== lastThemeId) {
@@ -1845,8 +1896,15 @@ export default function ThreeChristmasTree({
           const nextDist = THREE.MathUtils.lerp(curDist, desiredDist, 0.1);
           camera.position.copy(controls.target).addScaledVector(dir, nextDist);
         }
-      } else if (!data.cinemaMode) {
+      } else if (!data.cinemaMode && data.targetHeart < 0.5) {
         controls.autoRotate = true;
+      } else if (data.targetHeart >= 0.5) {
+        controls.autoRotate = false;
+        // Gently face the 3D name front-on so text is always crisp and legible (never mirrored)
+        const curAz = controls.getAzimuthalAngle();
+        if (Math.abs(curAz) > 0.02) {
+          camera.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), -curAz * 0.06);
+        }
       }
 
       controls.update();

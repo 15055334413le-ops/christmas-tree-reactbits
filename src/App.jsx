@@ -520,6 +520,7 @@ export default function App() {
           <ThreeChristmasTree
             theme={theme}
             mode={mode}
+            herName={herName}
             wishes={wishes}
             burstSignal={burstSignal}
             beatPulse={beatPulse}
@@ -843,6 +844,10 @@ export default function App() {
                   playChime(6, 0.12);
                   setSnowTrigger((s) => s + 1);
                   setToast('隔空挥手 · 暴雪漫天已触发');
+                } else if (type === 'name') {
+                  setMode('name');
+                  playStarBurst();
+                  setToast(`三指凝字 · ${herName || 'Merry Xmas'}`);
                 }
               }}
             />

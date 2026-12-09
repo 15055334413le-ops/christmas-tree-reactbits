@@ -22,6 +22,7 @@ const GESTURE_GUIDE = [
   { key: 'victory', tag: '06', label: '比耶 · 切换主题' },
   { key: 'thumb', tag: '07', label: '点赞 · 烟花盛典' },
   { key: 'wave', tag: '08', label: '快挥 · 触发暴雪' },
+  { key: 'name', tag: '09', label: '三指 · 粒子变名字' },
 ];
 
 function dist2D(a, b) {
@@ -53,6 +54,9 @@ function classifyGesture(lm) {
   if (extendedCount === 0) return { type: 'fist', pinchRatio };
   if (indexUp && !middleUp && !ringUp && !pinkyUp) return { type: 'point', pinchRatio };
   if (indexUp && middleUp && !ringUp && !pinkyUp) return { type: 'victory', pinchRatio };
+  if ((indexUp && middleUp && ringUp && !pinkyUp) || (indexUp && !middleUp && !ringUp && pinkyUp)) {
+    return { type: 'name', pinchRatio };
+  }
 
   return { type: 'move', pinchRatio };
 }
@@ -247,9 +251,10 @@ export default function HandGestureController({
                   type === 'fist' ||
                   type === 'point' ||
                   type === 'victory' ||
-                  type === 'thumb'
+                  type === 'thumb' ||
+                  type === 'name'
                 ) {
-                  const cooldown = type === 'open' || type === 'fist' ? 650 : 1400;
+                  const cooldown = type === 'open' || type === 'fist' || type === 'name' ? 700 : 1400;
                   if (
                     now - lastTriggerRef.current.time > cooldown ||
                     lastTriggerRef.current.type !== type
@@ -257,6 +262,7 @@ export default function HandGestureController({
                     if (
                       type === 'open' ||
                       type === 'fist' ||
+                      type === 'name' ||
                       now - lastTriggerRef.current.time > cooldown
                     ) {
                       lastTriggerRef.current = { type, time: now };
