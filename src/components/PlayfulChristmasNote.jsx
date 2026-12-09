@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Heart, X } from 'lucide-react';
+import FrostedIceOverlay from './FrostedIceOverlay';
 import StarBorder from './StarBorder';
 import { playChime } from '../utils/soundEngine';
 
@@ -48,6 +49,13 @@ export default function PlayfulChristmasNote({
           boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.42), 0 28px 65px rgba(0,0,0,0.6)',
         }}
       >
+        <FrostedIceOverlay
+          roundedClass="rounded-3xl"
+          snowInsetClass="left-5 right-5 w-[calc(100%-2.5rem)]"
+          seed={122503}
+          intensity={1.0}
+        />
+
         <button
           type="button"
           onClick={onClose}

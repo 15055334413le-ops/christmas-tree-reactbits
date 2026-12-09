@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import FrostedIceOverlay from './FrostedIceOverlay';
 
 /**
  * Auto-Minimizing Liquid Glass Floating Dock:
@@ -92,31 +93,13 @@ export default function Dock({ items }) {
           />
         </div>
 
-        {/* Thin Frosted Snow Cap & Festive Holly Accent along the top edge */}
-        <svg
-          aria-hidden
-          viewBox="0 0 420 18"
-          preserveAspectRatio="none"
-          className="pointer-events-none absolute -top-[5px] left-5 right-5 h-[14px] w-[calc(100%-2.5rem)]"
-          style={{ filter: 'drop-shadow(0 2px 4px rgba(200, 230, 255, 0.35))' }}
-        >
-          <defs>
-            <linearGradient id="dockSnowGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.92" />
-              <stop offset="65%" stopColor="#e2f0ff" stopOpacity="0.72" />
-              <stop offset="100%" stopColor="#bae6fd" stopOpacity="0.15" />
-            </linearGradient>
-          </defs>
-          {/* Undulating thin snow drift covering the top rim */}
-          <path
-            d="M 2 7 Q 24 1 52 5 T 108 4 Q 142 0 178 5 T 242 3 Q 278 0 315 5 T 372 4 Q 396 1 418 7 Q 408 11 392 9 Q 375 13 356 8 Q 332 10 310 12 Q 288 8 265 10 Q 238 14 215 8 Q 186 11 160 12 Q 134 8 108 11 Q 82 13 58 8 Q 32 11 14 9 Z"
-            fill="url(#dockSnowGrad)"
-          />
-          {/* Subtle ice-crystal glints */}
-          <circle cx="96" cy="4.5" r="1.1" fill="#ffffff" opacity="0.95" />
-          <circle cx="226" cy="3.8" r="1.2" fill="#ffffff" opacity="0.9" />
-          <circle cx="334" cy="4.8" r="1.0" fill="#ffffff" opacity="0.88" />
-        </svg>
+        {/* Photorealistic Reference-Matched Dendritic Ice Frost & Thin Top Snow Cap */}
+        <FrostedIceOverlay
+          roundedClass="rounded-full"
+          snowInsetClass="left-6 right-6 w-[calc(100%-3rem)]"
+          seed={122501}
+          intensity={1.05}
+        />
 
         {/* Left Tiny Holly Leaf & Berries Sprig */}
         <svg
@@ -146,70 +129,6 @@ export default function Dock({ items }) {
             fill="#fef08a"
           />
         </svg>
-
-        {/* Top-Right Corner Frozen Frost & Ice Crystals */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute right-0 top-0 h-11 w-24 overflow-hidden rounded-tr-full"
-          style={{
-            background:
-              'radial-gradient(ellipse at 92% 10%, rgba(224, 242, 254, 0.42) 0%, rgba(186, 230, 253, 0.16) 45%, transparent 78%)',
-          }}
-        >
-          <svg
-            viewBox="0 0 96 44"
-            fill="none"
-            className="h-full w-full opacity-85"
-          >
-            {/* Crystalline frost-fern tendrils */}
-            <path
-              d="M 94 4 Q 76 10 62 20 M 82 8 L 76 18 M 72 14 L 62 12 M 88 12 Q 80 22 72 30 M 84 18 L 91 24 M 78 24 L 68 25"
-              stroke="#e0f2fe"
-              strokeWidth="1"
-              strokeLinecap="round"
-              opacity="0.72"
-            />
-            {/* Tiny icicle spikes */}
-            <path
-              d="M 52 2 L 54 9 L 56 2 M 66 2 L 69 12 L 71 3 M 80 4 L 82 11 L 85 5"
-              fill="rgba(224, 242, 254, 0.52)"
-            />
-            <circle cx="76" cy="11" r="1.1" fill="#ffffff" opacity="0.9" />
-            <circle cx="86" cy="19" r="0.9" fill="#ffffff" opacity="0.8" />
-          </svg>
-        </div>
-
-        {/* Bottom-Left Corner Frozen Frost & Ice Crystals */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute bottom-0 left-0 h-11 w-24 overflow-hidden rounded-bl-full"
-          style={{
-            background:
-              'radial-gradient(ellipse at 8% 90%, rgba(224, 242, 254, 0.42) 0%, rgba(186, 230, 253, 0.16) 45%, transparent 78%)',
-          }}
-        >
-          <svg
-            viewBox="0 0 96 44"
-            fill="none"
-            className="h-full w-full opacity-85"
-          >
-            {/* Crystalline frost-fern tendrils */}
-            <path
-              d="M 2 40 Q 20 34 34 24 M 14 36 L 20 26 M 24 30 L 34 32 M 8 32 Q 16 22 24 14 M 12 26 L 5 20 M 18 20 L 28 19"
-              stroke="#e0f2fe"
-              strokeWidth="1"
-              strokeLinecap="round"
-              opacity="0.72"
-            />
-            {/* Frosted crystalline shards along lower-left curve */}
-            <path
-              d="M 4 38 L 16 33 L 10 42 Z M 18 42 L 28 36 L 26 43 Z"
-              fill="rgba(224, 242, 254, 0.35)"
-            />
-            <circle cx="20" cy="33" r="1.1" fill="#ffffff" opacity="0.9" />
-            <circle cx="10" cy="25" r="0.9" fill="#ffffff" opacity="0.8" />
-          </svg>
-        </div>
 
         {items.map((item, idx) => (
           <DockItem

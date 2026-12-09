@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Snowflake } from 'lucide-react';
 import { DecryptedText, ShinyText } from './KineticText';
+import FrostedIceOverlay from './FrostedIceOverlay';
 import StarBorder from './StarBorder';
 import { playChime, playStarBurst } from '../utils/soundEngine';
 
@@ -1223,81 +1224,13 @@ export default function InteractiveStoryIntro({
             />
           </div>
 
-          {/* Thin Frosted Snow Cap along the top edge of the modal */}
-          <svg
-            aria-hidden
-            viewBox="0 0 420 20"
-            preserveAspectRatio="none"
-            className="pointer-events-none absolute -top-[6px] left-5 right-5 h-[16px] w-[calc(100%-2.5rem)]"
-            style={{ filter: 'drop-shadow(0 2px 5px rgba(200, 232, 255, 0.35))' }}
-          >
-            <defs>
-              <linearGradient id="modalSnowGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#ffffff" stopOpacity="0.94" />
-                <stop offset="65%" stopColor="#e0f2fe" stopOpacity="0.72" />
-                <stop offset="100%" stopColor="#bae6fd" stopOpacity="0.14" />
-              </linearGradient>
-            </defs>
-            <path
-              d="M 2 8 Q 26 1 56 6 T 114 4 Q 148 0 186 6 T 248 4 Q 284 0 322 6 T 376 4 Q 398 1 418 8 Q 406 12 388 10 Q 370 15 352 9 Q 328 12 304 14 Q 282 9 258 11 Q 232 16 208 9 Q 180 12 154 14 Q 128 9 102 12 Q 76 15 52 9 Q 28 12 12 10 Z"
-              fill="url(#modalSnowGrad)"
-            />
-            <circle cx="92" cy="5" r="1.2" fill="#ffffff" opacity="0.95" />
-            <circle cx="222" cy="4.2" r="1.3" fill="#ffffff" opacity="0.9" />
-            <circle cx="338" cy="5.4" r="1.1" fill="#ffffff" opacity="0.88" />
-          </svg>
-
-          {/* Top-Right Corner Frozen Frost & Ice Crystals */}
-          <div
-            aria-hidden
-            className="pointer-events-none absolute right-0 top-0 h-20 w-28 overflow-hidden rounded-tr-3xl"
-            style={{
-              background:
-                'radial-gradient(ellipse at 92% 8%, rgba(224, 242, 254, 0.4) 0%, rgba(186, 230, 253, 0.14) 48%, transparent 78%)',
-            }}
-          >
-            <svg viewBox="0 0 112 80" fill="none" className="h-full w-full opacity-85">
-              <path
-                d="M 108 6 Q 86 14 70 28 M 96 12 L 88 26 M 82 20 L 70 18 M 102 18 Q 92 34 80 46 M 96 28 L 105 36 M 88 38 L 76 40"
-                stroke="#e0f2fe"
-                strokeWidth="1.05"
-                strokeLinecap="round"
-                opacity="0.72"
-              />
-              <path
-                d="M 56 2 L 59 11 L 62 2 M 74 2 L 77 14 L 80 3 M 92 4 L 95 13 L 98 6"
-                fill="rgba(224, 242, 254, 0.5)"
-              />
-              <circle cx="88" cy="14" r="1.2" fill="#ffffff" opacity="0.9" />
-              <circle cx="98" cy="26" r="1" fill="#ffffff" opacity="0.8" />
-            </svg>
-          </div>
-
-          {/* Bottom-Left Corner Frozen Frost & Ice Crystals */}
-          <div
-            aria-hidden
-            className="pointer-events-none absolute bottom-0 left-0 h-20 w-28 overflow-hidden rounded-bl-3xl"
-            style={{
-              background:
-                'radial-gradient(ellipse at 8% 92%, rgba(224, 242, 254, 0.38) 0%, rgba(186, 230, 253, 0.14) 48%, transparent 78%)',
-            }}
-          >
-            <svg viewBox="0 0 112 80" fill="none" className="h-full w-full opacity-85">
-              <path
-                d="M 4 74 Q 26 66 42 52 M 16 68 L 24 54 M 30 60 L 42 62 M 10 62 Q 20 46 32 34 M 16 52 L 7 44 M 24 42 L 36 40"
-                stroke="#e0f2fe"
-                strokeWidth="1.05"
-                strokeLinecap="round"
-                opacity="0.72"
-              />
-              <path
-                d="M 6 72 L 20 66 L 12 78 Z M 22 78 L 36 70 L 32 79 Z"
-                fill="rgba(224, 242, 254, 0.32)"
-              />
-              <circle cx="24" cy="64" r="1.2" fill="#ffffff" opacity="0.9" />
-              <circle cx="14" cy="52" r="1" fill="#ffffff" opacity="0.8" />
-            </svg>
-          </div>
+          {/* Photorealistic Reference-Matched Dendritic Ice Frost & Thin Top Snow Cap */}
+          <FrostedIceOverlay
+            roundedClass="rounded-3xl"
+            snowInsetClass="left-5 right-5 w-[calc(100%-2.5rem)]"
+            seed={122502}
+            intensity={1.08}
+          />
 
           <div className="mb-2 flex justify-center" style={{ color: accentColor }}>
             <Snowflake size={20} />
