@@ -560,7 +560,7 @@ export default function App() {
                 color: '#fb7185',
               },
             ]);
-            setToast(`${herName || '你'}，约定好了一起看雪`);
+            setToast(`${herName || '你'}，雪山下的圣诞山庄已为你点亮`);
           }}
         />
 

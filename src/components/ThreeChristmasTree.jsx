@@ -5,6 +5,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { buildAlpineVillage } from '../utils/buildAlpineVillage';
 import { playChime, playStarBurst } from '../utils/soundEngine';
 
 // Hollywood Panavision 65mm Cinema Optics Pass:
@@ -374,6 +375,11 @@ export default function ThreeChristmasTree({
     focusTarget: null,
     focusUntil: 0,
     wideShotUntil: 0,
+    villageActive: false,
+    villageReveal: 0,
+    finaleTourActive: false,
+    finaleTourTime: 0,
+    finaleSecondFwFired: false,
     triggerFireworks: false,
     theme,
     wishes,
@@ -419,7 +425,11 @@ export default function ThreeChristmasTree({
   useEffect(() => {
     if (wideShotSignal > 0) {
       controlsDataRef.current.focusUntil = 0;
-      controlsDataRef.current.wideShotUntil = performance.now() + 2600;
+      controlsDataRef.current.wideShotUntil = 0;
+      controlsDataRef.current.villageActive = true;
+      controlsDataRef.current.finaleTourActive = true;
+      controlsDataRef.current.finaleTourTime = 0;
+      controlsDataRef.current.finaleSecondFwFired = false;
       controlsDataRef.current.triggerFireworks = true;
     }
   }, [wideShotSignal]);
@@ -428,6 +438,10 @@ export default function ThreeChristmasTree({
     if (introSignal > 0) {
       controlsDataRef.current.introTime = 0;
       controlsDataRef.current.introDone = false;
+      controlsDataRef.current.villageActive = false;
+      controlsDataRef.current.villageReveal = 0;
+      controlsDataRef.current.finaleTourActive = false;
+      controlsDataRef.current.finaleTourTime = 0;
     }
   }, [introSignal]);
 
@@ -1320,6 +1334,10 @@ export default function ThreeChristmasTree({
     const forestPoints = new THREE.Points(forestGeo, forestMat);
     scene.add(forestPoints);
 
+    // 3D Alpine Snow-Mountain Village Estate (revealed after accepting the Christmas note!)
+    const alpineVillage = buildAlpineVillage({ isMobile });
+    scene.add(alpineVillage.group);
+
     // Glowing Concentric Orbital Rings on the Floor
     const orbitalRings = [];
     [2.85, 3.65, 4.55].forEach((r, idx) => {
@@ -1505,6 +1523,10 @@ export default function ThreeChristmasTree({
     };
 
     const onPointerDown = (e) => {
+      // Allow user to seamlessly take manual camera control at any time during the village finale tour
+      if (controlsDataRef.current.finaleTourActive) {
+        controlsDataRef.current.finaleTourActive = false;
+      }
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -1791,9 +1813,18 @@ export default function ThreeChristmasTree({
       godRaysMesh.visible = !hideTreeProps && treeCascadeEase > 0.2;
       ornamentGroup.visible = !hideTreeProps && treeCascadeEase > 0.45;
       groundSnowPoints.visible = !hideTreeProps && treeCascadeEase > 0.35;
-      forestPoints.visible = !hideTreeProps && treeCascadeEase > 0.45;
+      forestPoints.visible = !hideTreeProps && treeCascadeEase > 0.45 && data.villageReveal < 0.65;
       glowPool.visible = !hideTreeProps && treeCascadeEase > 0.35;
       motesPoints.visible = !hideTreeProps && treeCascadeEase > 0.4;
+
+      // Smoothly reveal the 3D Alpine Snow-Mountain Village & open up camera/fog range
+      const targetVillage = data.villageActive && !hideTreeProps ? 1 : 0;
+      data.villageReveal += (targetVillage - data.villageReveal) * Math.min(1, dt * 1.45);
+      alpineVillage.update(elapsed, dt, data.villageReveal);
+      const targetFog = data.villageActive ? 0.015 : 0.042;
+      scene.fog.density += (targetFog - scene.fog.density) * 0.04;
+      const targetMaxDist = data.villageActive ? (isPortrait ? 26.5 : 23.5) : (isPortrait ? 15.0 : 12.2);
+      controls.maxDistance += (targetMaxDist - controls.maxDistance) * 0.05;
 
       for (let i = 0; i < ornamentMeshes.length; i++) {
         const m = ornamentMeshes[i];
@@ -1810,9 +1841,69 @@ export default function ThreeChristmasTree({
         m.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.15);
       }
 
-      // Hollywood Transition Camera Choreography (Mode Swoops, Arc Ornament Tracking, Wide-Shot Crane & Handheld Breathing)
+      // Hollywood Transition Camera Choreography (Alpine Village 4-Shot Finale Tour, Mode Swoops & Arc Tracking)
       const nowMs = performance.now();
-      if (data.introDone && nowMs < data.wideShotUntil) {
+      if (data.introDone && data.finaleTourActive) {
+        data.finaleTourTime += dt;
+        const ft = data.finaleTourTime;
+
+        // Fire a second celebratory fireworks wave over the snow mountains at 3.4s
+        if (ft > 3.4 && !data.finaleSecondFwFired) {
+          data.finaleSecondFwFired = true;
+          data.triggerFireworks = true;
+        }
+
+        // 4 seamless Hollywood shots over 24 seconds:
+        // Shot 1 (0-6s): Grand Reveal Pull-Back Crane (tree -> alpine village -> snow mountains)
+        // Shot 2 (6-12s): Low-Angle Village Street Fly-Through (past glowing chalets, lamps & chimney smoke)
+        // Shot 3 (12-18s): High Aerial Drone Orbit (soaring over snowy roofs & glowing plaza)
+        // Shot 4 (18-24s): Mountain-Backdrop Hero Tracking Settle (framing tree + village + peaks)
+        let desDist = isPortrait ? 22.0 : 19.0;
+        let desY = 4.6;
+        let desTargetY = 0.6;
+        let desAz = ft * 0.24;
+
+        if (ft < 6.0) {
+          const p = ft / 6.0;
+          const e = p * p * (3 - 2 * p);
+          desDist = THREE.MathUtils.lerp(heroDist, isPortrait ? 22.5 : 19.2, e);
+          desY = THREE.MathUtils.lerp(1.5, 4.9, e);
+          desTargetY = THREE.MathUtils.lerp(0.35, 0.9, e);
+          desAz = e * 0.85;
+        } else if (ft < 12.0) {
+          const p = (ft - 6.0) / 6.0;
+          const e = p * p * (3 - 2 * p);
+          desDist = THREE.MathUtils.lerp(isPortrait ? 14.5 : 11.4, isPortrait ? 13.8 : 11.0, e);
+          desY = THREE.MathUtils.lerp(1.2, 0.55, e) + Math.sin(p * Math.PI) * 0.35;
+          desTargetY = THREE.MathUtils.lerp(0.9, 1.35, e);
+          desAz = 0.85 + p * 1.45;
+        } else if (ft < 18.0) {
+          const p = (ft - 12.0) / 6.0;
+          const e = p * p * (3 - 2 * p);
+          desDist = THREE.MathUtils.lerp(isPortrait ? 18.0 : 15.5, isPortrait ? 21.5 : 18.8, e);
+          desY = THREE.MathUtils.lerp(5.2, 7.6, Math.sin(p * Math.PI * 0.85));
+          desTargetY = 0.25;
+          desAz = 2.3 + p * 1.65;
+        } else if (ft < 24.0) {
+          const p = (ft - 18.0) / 6.0;
+          const e = p * p * (3 - 2 * p);
+          desDist = THREE.MathUtils.lerp(isPortrait ? 20.0 : 17.5, isPortrait ? 17.2 : 14.4, e);
+          desY = THREE.MathUtils.lerp(4.8, 1.95, e);
+          desTargetY = THREE.MathUtils.lerp(0.4, 0.75, e);
+          desAz = 3.95 + p * 1.2;
+        } else {
+          data.finaleTourActive = false;
+        }
+
+        controls.autoRotate = false;
+        const desiredPos = new THREE.Vector3(
+          Math.sin(desAz) * desDist,
+          desY,
+          Math.cos(desAz) * desDist
+        );
+        camera.position.lerp(desiredPos, 0.032);
+        controls.target.lerp(new THREE.Vector3(0, desTargetY, 0), 0.04);
+      } else if (data.introDone && nowMs < data.wideShotUntil) {
         const wideTarget = new THREE.Vector3(0, 0.25, 0);
         controls.target.lerp(wideTarget, 0.05);
         const dir = camera.position.clone().sub(controls.target).normalize();
@@ -1878,9 +1969,9 @@ export default function ThreeChristmasTree({
           const nextDist = THREE.MathUtils.lerp(curDist, desiredDist, 0.1);
           camera.position.copy(controls.target).addScaledVector(dir, nextDist);
         }
-      } else if (data.targetHeart < 0.5) {
+      } else if (data.targetHeart < 0.5 && !data.finaleTourActive) {
         controls.autoRotate = true;
-      } else {
+      } else if (data.targetHeart >= 0.5) {
         controls.autoRotate = false;
         // Gently face the 3D name front-on so text is always crisp and legible (never mirrored)
         const curAz = controls.getAzimuthalAngle();
@@ -1913,6 +2004,7 @@ export default function ThreeChristmasTree({
       groundSnowMat.dispose();
       forestGeo.dispose();
       forestMat.dispose();
+      alpineVillage.dispose();
       glowPoolGeo.dispose();
       glowPoolMat.dispose();
       motesGeo.dispose();
