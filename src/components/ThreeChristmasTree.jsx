@@ -71,10 +71,10 @@ const CINEMA_OPTICS_SHADER = {
       float vig = 1.0 - smoothstep(0.28, 0.92, r2 * 1.35) * 0.28;
       col *= vig;
 
-      // Compute clean luminance-keyed alpha so UnrealBloomPass's black void stays 100% transparent
-      // over WinterSkyShader while dark evergreen pine needles & cedar bark stay 100% rich & solid!
+      // Compute premultiplied-safe luminance-keyed alpha so faint dark edges NEVER create a black fringe
+      // over WinterSkyShader while lush evergreen foliage & cedar bark stay 100% rich & solid!
       float peak = max(col.r, max(col.g, col.b));
-      float outAlpha = smoothstep(0.012, 0.085, peak);
+      float outAlpha = smoothstep(0.0, 0.30, peak);
 
       // Ultra-fine 35mm organic film grain (only on visible scene pixels, never clouding empty sky)
       float grain = (rand(vUv * vec2(800.0, 450.0) + fract(uTime * 17.3)) - 0.5) * uGrain;
@@ -202,18 +202,13 @@ const FOLIAGE_FRAGMENT_SHADER = `
   void main() {
     vec2 uv = gl_PointCoord - vec2(0.5);
     float d = length(uv);
-    if (d > 0.5) discard;
+    if (d > 0.46 || vAlpha < 0.18) discard;
 
-    // Rich solid-feeling velvety pine needle / cedar bark / snow-dust disc (NormalBlending: preserves true Christmas green!)
-    float disc = smoothstep(0.5, 0.14, d);
-    float alpha = disc * vAlpha;
-    if (alpha < 0.24) discard;
-
-    // Subtle specular highlight at center of needle / snow crystal
+    // Crisp opaque velvety pine needle / cedar bark / snow-dust disc (zero semi-transparent black fringe!)
     float sheen = exp(-d * d * 18.0);
-    vec3 highlight = vRole > 1.5 && vRole < 2.5 ? vec3(1.0, 1.0, 1.0) : vColor * 1.22;
-    vec3 col = mix(vColor, highlight, sheen * 0.28);
-    gl_FragColor = vec4(col, alpha);
+    vec3 highlight = vRole > 1.5 && vRole < 2.5 ? vec3(1.0, 1.0, 1.0) : vColor * 1.24;
+    vec3 col = mix(vColor, highlight, sheen * 0.3);
+    gl_FragColor = vec4(col, 1.0);
   }
 `;
 

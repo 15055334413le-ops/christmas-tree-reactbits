@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Brush,
   Camera,
   Eye,
   EyeOff,
@@ -30,6 +31,7 @@ import ThreeChristmasTree from './components/ThreeChristmasTree';
 import WinterSkyShader from './components/WinterSkyShader';
 
 const HandGestureController = lazy(() => import('./components/HandGestureController'));
+const OilPaintingTreeScene = lazy(() => import('./components/OilPaintingTreeScene'));
 import { INITIAL_WISHES, THEMES } from './themes';
 import {
   CAROLS,
@@ -98,6 +100,7 @@ export default function App() {
   const [focusWishId, setFocusWishId] = useState(null);
   const [focusMode, setFocusMode] = useState(false);
   const [cinemaMode, setCinemaMode] = useState(false);
+  const [oilTreeOpen, setOilTreeOpen] = useState(false);
 
   const [burstSignal, setBurstSignal] = useState(0);
   const [beatPulse, setBeatPulse] = useState(0);
@@ -339,6 +342,17 @@ export default function App() {
         },
       },
       {
+        id: 'oilTree',
+        label: '3D 油画圣诞树',
+        icon: <Brush size={18} />,
+        active: oilTreeOpen,
+        activeColor: '#f5b82e',
+        onClick: () => {
+          setOilTreeOpen(true);
+          playChime(5, 0.1);
+        },
+      },
+      {
         id: 'theme',
         label: `氛围 · ${theme.name}`,
         icon: <Palette size={18} />,
@@ -446,7 +460,7 @@ export default function App() {
         },
       },
     ],
-    [mode, cinemaMode, theme, bgStyleIdx, isMusicPlaying, carolIdx, micActive, isWishOpen, gestureEnabled, noteOpen]
+    [mode, cinemaMode, oilTreeOpen, theme, bgStyleIdx, isMusicPlaying, carolIdx, micActive, isWishOpen, gestureEnabled, noteOpen]
   );
 
   return (
@@ -555,6 +569,13 @@ export default function App() {
           className="pointer-events-none fixed inset-x-0 bottom-0 z-35 h-[7.5vh] bg-black/92 transition-transform duration-1000 ease-out"
           style={{ transform: cinemaMode ? 'translateY(0)' : 'translateY(100%)' }}
         />
+
+        {/* Standalone 3D Impasto Oil-Painting Christmas Tree Gallery (lazy-loaded on demand) */}
+        {oilTreeOpen && (
+          <Suspense fallback={null}>
+            <OilPaintingTreeScene open={oilTreeOpen} onClose={() => setOilTreeOpen(false)} />
+          </Suspense>
+        )}
 
         <PlayfulChristmasNote
           open={noteOpen && !focusMode}
