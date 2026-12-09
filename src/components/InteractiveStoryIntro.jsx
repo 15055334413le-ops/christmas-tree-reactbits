@@ -193,6 +193,7 @@ export default function InteractiveStoryIntro({
   onComplete,
 }) {
   const [phase, setPhase] = useState('ask'); // 'ask' | 'story' | 'doodle' | 'letter' | 'done'
+  const [exiting, setExiting] = useState(false);
   const [nameInput, setNameInput] = useState(initialName);
   const [herName, setHerName] = useState(initialName);
   const [gender, setGender] = useState('female'); // 'female' | 'male'
@@ -227,6 +228,7 @@ export default function InteractiveStoryIntro({
 
   useEffect(() => {
     setPhase('ask');
+    setExiting(false);
     setNameInput(initialName);
     setHerName(initialName);
     setHint('');
@@ -280,13 +282,14 @@ export default function InteractiveStoryIntro({
       playStarBurst();
       setPhase('letter');
 
-      // Hand off to Christmas tree right as envelope exits (~5.2s after holding hands)
+      // Hand off to glowing 3D tree + fogged window right as envelope exits
       setTimeout(() => {
+        setExiting(true);
         onComplete?.(a.herName);
-      }, 4900);
+      }, 4550);
       setTimeout(() => {
         setPhase('done');
-      }, 5400);
+      }, 5300);
     };
 
     const onPointerDown = (e) => {
@@ -839,7 +842,10 @@ export default function InteractiveStoryIntro({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#040508]">
+    <div
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#040508] transition-opacity duration-700 ease-out"
+      style={{ opacity: exiting ? 0 : 1, pointerEvents: exiting ? 'none' : 'auto' }}
+    >
       <canvas
         ref={canvasRef}
         className={`absolute inset-0 h-full w-full touch-none ${

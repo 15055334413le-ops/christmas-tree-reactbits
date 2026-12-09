@@ -11,15 +11,22 @@ import { playChime, playGlassWipe, playWaterDrop } from '../utils/soundEngine';
 export default function FoggedWindowScene({ active, herName = '你', onComplete }) {
   const fogCanvasRef = useRef(null);
   const dropCanvasRef = useRef(null);
+  const [entered, setEntered] = useState(false);
   const [fadingOut, setFadingOut] = useState(false);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
   useEffect(() => {
     if (!active) {
+      setEntered(false);
       setFadingOut(false);
       return;
     }
+
+    // Gently fade & settle the glass window over the glowing 3D Christmas tree
+    const enterRaf = requestAnimationFrame(() => {
+      requestAnimationFrame(() => setEntered(true));
+    });
 
     const fogCanvas = fogCanvasRef.current;
     const dropCanvas = dropCanvasRef.current;
@@ -38,35 +45,78 @@ export default function FoggedWindowScene({ active, herName = '你', onComplete 
     fogCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     dropCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // 1. Paint realistic winter condensation / frosted glass layer
+    // 1. Paint realistic translucent winter night condensation (clearly shows glowing tree outside)
     const paintFogLayer = () => {
       fogCtx.globalCompositeOperation = 'source-over';
-      const baseGrad = fogCtx.createRadialGradient(w * 0.5, h * 0.45, 40, w * 0.5, h * 0.5, Math.max(w, h) * 0.8);
-      baseGrad.addColorStop(0, 'rgba(215, 228, 242, 0.74)');
-      baseGrad.addColorStop(0.65, 'rgba(195, 212, 232, 0.84)');
-      baseGrad.addColorStop(1, 'rgba(170, 192, 218, 0.92)');
+      fogCtx.clearRect(0, 0, w, h);
+
+      // Subtle cool-frost radial condensation: lighter in center so the glowing tree shines through, denser frost near cold window edges
+      const baseGrad = fogCtx.createRadialGradient(
+        w * 0.5,
+        h * 0.48,
+        Math.min(w, h) * 0.08,
+        w * 0.5,
+        h * 0.5,
+        Math.max(w, h) * 0.72
+      );
+      baseGrad.addColorStop(0, 'rgba(205, 224, 245, 0.24)');
+      baseGrad.addColorStop(0.55, 'rgba(190, 212, 238, 0.36)');
+      baseGrad.addColorStop(0.85, 'rgba(172, 198, 228, 0.48)');
+      baseGrad.addColorStop(1, 'rgba(155, 184, 218, 0.58)');
       fogCtx.fillStyle = baseGrad;
       fogCtx.fillRect(0, 0, w, h);
 
-      // Soft organic mist clouds
-      for (let i = 0; i < 42; i++) {
+      // Soft organic breath-mist patches (delicate, never opaque)
+      for (let i = 0; i < 34; i++) {
         const mx = Math.random() * w;
         const my = Math.random() * h;
-        const mr = 70 + Math.random() * 170;
+        const mr = 80 + Math.random() * 190;
         const g = fogCtx.createRadialGradient(mx, my, 0, mx, my, mr);
-        g.addColorStop(0, 'rgba(240, 248, 255, 0.14)');
-        g.addColorStop(1, 'rgba(240, 248, 255, 0)');
+        g.addColorStop(0, 'rgba(232, 244, 255, 0.065)');
+        g.addColorStop(1, 'rgba(232, 244, 255, 0)');
         fogCtx.fillStyle = g;
         fogCtx.beginPath();
         fogCtx.arc(mx, my, mr, 0, Math.PI * 2);
         fogCtx.fill();
       }
 
-      // Fine micro-condensation grain across the glass
-      fogCtx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-      for (let i = 0; i < 900; i++) {
+      // Cold frosted corner rime (heavier condensation in window corners)
+      const corners = [
+        [0, 0],
+        [w, 0],
+        [0, h],
+        [w, h],
+      ];
+      corners.forEach(([cx, cy]) => {
+        const cg = fogCtx.createRadialGradient(cx, cy, 0, cx, cy, Math.min(w, h) * 0.42);
+        cg.addColorStop(0, 'rgba(220, 238, 255, 0.26)');
+        cg.addColorStop(0.5, 'rgba(200, 222, 248, 0.09)');
+        cg.addColorStop(1, 'rgba(200, 222, 248, 0)');
+        fogCtx.fillStyle = cg;
         fogCtx.beginPath();
-        fogCtx.arc(Math.random() * w, Math.random() * h, 0.6 + Math.random() * 1.3, 0, Math.PI * 2);
+        fogCtx.arc(cx, cy, Math.min(w, h) * 0.42, 0, Math.PI * 2);
+        fogCtx.fill();
+      });
+
+      // Subtle diagonal glass specular sheen
+      fogCtx.save();
+      const sheen = fogCtx.createLinearGradient(0, 0, w, h);
+      sheen.addColorStop(0.18, 'rgba(255, 255, 255, 0)');
+      sheen.addColorStop(0.32, 'rgba(255, 255, 255, 0.055)');
+      sheen.addColorStop(0.42, 'rgba(255, 255, 255, 0)');
+      sheen.addColorStop(0.68, 'rgba(255, 255, 255, 0)');
+      sheen.addColorStop(0.76, 'rgba(255, 255, 255, 0.035)');
+      sheen.addColorStop(0.84, 'rgba(255, 255, 255, 0)');
+      fogCtx.fillStyle = sheen;
+      fogCtx.fillRect(0, 0, w, h);
+      fogCtx.restore();
+
+      // Fine micro-condensation mist droplets across the glass surface
+      for (let i = 0; i < 1200; i++) {
+        const a = 0.06 + Math.random() * 0.14;
+        fogCtx.fillStyle = `rgba(240, 248, 255, ${a})`;
+        fogCtx.beginPath();
+        fogCtx.arc(Math.random() * w, Math.random() * h, 0.5 + Math.random() * 1.15, 0, Math.PI * 2);
         fogCtx.fill();
       }
     };
@@ -175,9 +225,9 @@ export default function FoggedWindowScene({ active, herName = '你', onComplete 
     let raf = 0;
 
     playChime(3, 0.08);
-    setTimeout(() => playGlassWipe(2.1), 280);
-    setTimeout(() => playWaterDrop(), 1650);
-    setTimeout(() => playWaterDrop(), 2450);
+    const tWipe = setTimeout(() => playGlassWipe(2.2), 1050);
+    const tDrop1 = setTimeout(() => playWaterDrop(), 2350);
+    const tDrop2 = setTimeout(() => playWaterDrop(), 3150);
 
     const drawDroplet = (d) => {
       dropCtx.save();
@@ -218,9 +268,9 @@ export default function FoggedWindowScene({ active, herName = '你', onComplete 
     const render = (now) => {
       const elapsed = (now - startTime) / 1000;
 
-      // Progressive wipe of "To {herName}" over 0.3s -> 2.65s
-      if (elapsed > 0.3 && wipeCursor < wipePoints.length) {
-        const p = Math.min(1, (elapsed - 0.3) / 2.35);
+      // Progressive wipe of "To {herName}" after glass has gently settled (1.05s -> 3.45s)
+      if (elapsed > 1.05 && wipeCursor < wipePoints.length) {
+        const p = Math.min(1, (elapsed - 1.05) / 2.4);
         const targetIdx = Math.floor(p * wipePoints.length);
         while (wipeCursor < targetIdx) {
           const pt = wipePoints[wipeCursor];
@@ -253,12 +303,12 @@ export default function FoggedWindowScene({ active, herName = '你', onComplete 
         drawDroplet(d);
       }
 
-      // Fade out window gracefully after 4.6s to unveil the full 3D Christmas tree
-      if (elapsed > 4.6 && !fadeTriggered) {
+      // Fade out window gracefully after 5.4s to unveil the full crystal-clear 3D Christmas tree
+      if (elapsed > 5.4 && !fadeTriggered) {
         fadeTriggered = true;
         setFadingOut(true);
       }
-      if (elapsed > 5.5 && !doneTriggered) {
+      if (elapsed > 6.5 && !doneTriggered) {
         doneTriggered = true;
         onCompleteRef.current?.();
         return;
@@ -269,7 +319,11 @@ export default function FoggedWindowScene({ active, herName = '你', onComplete 
     raf = requestAnimationFrame(render);
 
     return () => {
+      cancelAnimationFrame(enterRaf);
       cancelAnimationFrame(raf);
+      clearTimeout(tWipe);
+      clearTimeout(tDrop1);
+      clearTimeout(tDrop2);
       dropCanvas.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
@@ -280,10 +334,10 @@ export default function FoggedWindowScene({ active, herName = '你', onComplete 
 
   return (
     <div
-      className="fixed inset-0 z-45 transition-all duration-1000 ease-out"
+      className="fixed inset-0 z-45 transition-all duration-[1100ms] ease-out"
       style={{
-        opacity: fadingOut ? 0 : 1,
-        transform: fadingOut ? 'scale(1.04)' : 'scale(1)',
+        opacity: entered && !fadingOut ? 1 : 0,
+        transform: fadingOut ? 'scale(1.04)' : entered ? 'scale(1)' : 'scale(1.02)',
         pointerEvents: fadingOut ? 'none' : 'auto',
       }}
     >
@@ -296,10 +350,10 @@ export default function FoggedWindowScene({ active, herName = '你', onComplete 
         className="absolute inset-0 h-full w-full cursor-pointer touch-none"
       />
 
-      {/* Subtle wooden/metallic winter window sash frame around viewport edges */}
+      {/* Delicate recessed winter window frame vignette around viewport edges */}
       <div
         aria-hidden
-        className="pointer-events-none fixed inset-0 border-[10px] border-white/10 shadow-[inset_0_0_80px_rgba(0,0,0,0.55)]"
+        className="pointer-events-none fixed inset-0 border-[6px] border-white/12 shadow-[inset_0_0_95px_rgba(6,12,24,0.48)]"
       />
     </div>
   );

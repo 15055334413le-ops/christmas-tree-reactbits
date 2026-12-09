@@ -456,21 +456,29 @@ export default function App() {
           giftMsg={urlParams.msg}
           onComplete={(enteredName) => {
             setHerName(enteredName);
+            setPrologueActive(false);
             setWindowFogActive(true);
           }}
         />
 
-        {/* Part 3: Steamy Glass Window wiping out "To {herName}" with lower-edge water droplets */}
+        {/* Part 3: Steamy Glass Window gently overlaying the glowing 3D tree & wiping out "To {herName}" */}
         <FoggedWindowScene
           active={windowFogActive}
           herName={herName}
           onComplete={() => {
             setWindowFogActive(false);
-            setPrologueActive(false);
+            setHudVisible(true);
             if (!isMusicPlaying && musicRef.current) {
               musicRef.current.setTrack(carolIdx);
               musicRef.current.start();
               setIsMusicPlaying(true);
+            }
+            if (herName) {
+              setToast(`${herName}，圣诞快乐，这棵树是为你点亮的`);
+            }
+            if (!noteShownOnce) {
+              setNoteShownOnce(true);
+              setTimeout(() => setNoteOpen(true), 3200);
             }
           }}
         />
@@ -492,13 +500,8 @@ export default function App() {
             audioEnergyRef={audioEnergyRef}
             gestureRef={gestureRef}
             onIntroComplete={() => {
-              setHudVisible(true);
-              if (herName) {
-                setToast(`${herName}，圣诞快乐，这棵树是为你点亮的`);
-              }
-              if (!noteShownOnce) {
-                setNoteShownOnce(true);
-                setTimeout(() => setNoteOpen(true), 3400);
+              if (!windowFogActive) {
+                setHudVisible(true);
               }
             }}
             onSelectWish={(orn) => setToast(`${orn.label}`)}
