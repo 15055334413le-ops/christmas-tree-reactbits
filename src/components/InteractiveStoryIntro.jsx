@@ -276,7 +276,7 @@ export default function InteractiveStoryIntro({
       a.meX = cx + 18;
       a.meY = cy;
       a.subStage = 'letter';
-      a.letterStart = performance.now();
+      a.letterStart = 0;
       playStarBurst();
       setPhase('letter');
 
@@ -366,23 +366,28 @@ export default function InteractiveStoryIntro({
         a.subStage === 'question' ||
         a.subStage === 'disperse'
       ) {
-        const dt = (now - a.stageStart) / 1000;
+        if (!a.stageStart) a.stageStart = now;
+        let dt = Math.max(0, (now - a.stageStart) / 1000);
 
-        // Auto-advance choreography
+        // Auto-advance choreography (reset dt = 0 immediately so the next stage never flashes at progress=1)
         if (a.subStage === 'shatter' && dt > 1.75) {
           a.subStage = 'combine';
           a.stageStart = now;
+          dt = 0;
           playChime(4, 0.1);
         } else if (a.subStage === 'combine' && dt > 1.85) {
           a.subStage = 'question';
           a.stageStart = now;
+          dt = 0;
           playChime(6, 0.1);
         } else if (a.subStage === 'question' && dt > 2.55) {
           a.subStage = 'disperse';
           a.stageStart = now;
+          dt = 0;
         } else if (a.subStage === 'disperse' && dt > 1.05) {
           a.subStage = 'doodle';
           a.stageStart = now;
+          dt = 0;
           const narrow = w < 640;
           a.herX = w * (narrow ? 0.24 : 0.32);
           a.herY = h * 0.54;
@@ -391,85 +396,87 @@ export default function InteractiveStoryIntro({
           setPhase('doodle');
         }
 
-        const combineP = a.subStage === 'combine' ? easeInOutCubic(dt / 1.25) : a.subStage === 'shatter' ? 0 : 1;
-        const upP = a.subStage === 'question' ? easeInOutCubic(dt / 0.95) : a.subStage === 'disperse' ? 1 : 0;
-        const dispP = a.subStage === 'disperse' ? easeOutCubic(dt / 0.95) : 0;
+        if (a.subStage !== 'doodle') {
+          const combineP = a.subStage === 'combine' ? easeInOutCubic(dt / 1.25) : a.subStage === 'shatter' ? 0 : 1;
+          const upP = a.subStage === 'question' ? easeInOutCubic(dt / 0.95) : a.subStage === 'disperse' ? 1 : 0;
+          const dispP = a.subStage === 'disperse' ? easeOutCubic(dt / 0.95) : 0;
 
-        // Shape 1 ({name}) particles: shatter -> form center -> scale & shift right (cubic) -> move up -> disperse
-        for (let i = 0; i < a.particles.length; i++) {
-          const p = a.particles[i];
-          let tx, ty;
-          if (a.subStage === 'shatter') {
-            const pT = easeOutCubic(Math.min(1, dt / 1.25));
-            tx = p.sx + (p.nx - p.sx) * pT;
-            ty = p.sy + (p.ny - p.sy) * pT;
-          } else {
-            // Interpolate from Shape 1 (center, scale 1) -> Shape 3 right-slot (scaled & shifted right with cubic easing)
-            tx = p.nx + (p.c3x - p.nx) * combineP;
-            ty = p.ny + (p.c3y - p.ny) * combineP - upP * (h < 700 ? 64 : 84);
-          }
+          // Shape 1 ({name}) particles: shatter -> form center -> scale & shift right (cubic) -> move up -> disperse
+          for (let i = 0; i < a.particles.length; i++) {
+            const p = a.particles[i];
+            let tx, ty;
+            if (a.subStage === 'shatter') {
+              const pT = easeOutCubic(Math.min(1, dt / 1.25));
+              tx = p.sx + (p.nx - p.sx) * pT;
+              ty = p.sy + (p.ny - p.sy) * pT;
+            } else {
+              // Interpolate from Shape 1 (center, scale 1) -> Shape 3 right-slot (scaled & shifted right with cubic easing)
+              tx = p.nx + (p.c3x - p.nx) * combineP;
+              ty = p.ny + (p.c3y - p.ny) * combineP - upP * (h < 700 ? 64 : 84);
+            }
 
-          if (dispP > 0) {
-            tx += p.dvx * dispP * 90;
-            ty += p.dvy * dispP * 90;
-          }
-
-          p.x += (tx - p.x) * 0.18;
-          p.y += (ty - p.y) * 0.18;
-
-          const alpha = (1 - dispP) * (0.75 + 0.25 * Math.sin(t * 4 + p.phase));
-          if (alpha > 0.02) {
-            ctx.globalAlpha = alpha;
-            ctx.fillStyle = p.color;
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, p.size * (1 - combineP * 0.12), 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-
-        // Shape 2 ("你好呀") particles: appear during combine -> move up as Shape 3 -> disperse
-        if (combineP > 0.01) {
-          for (let i = 0; i < a.helloParticles.length; i++) {
-            const p = a.helloParticles[i];
-            let tx = p.sx + (p.tx - p.sx) * combineP;
-            let ty = p.sy + (p.ty - p.sy) * combineP - upP * (h < 700 ? 64 : 84);
             if (dispP > 0) {
               tx += p.dvx * dispP * 90;
               ty += p.dvy * dispP * 90;
             }
-            const alpha = combineP * (1 - dispP) * (0.75 + 0.25 * Math.sin(t * 4 + p.phase));
-            if (alpha > 0.02) {
-              ctx.globalAlpha = alpha;
-              ctx.fillStyle = p.color;
-              ctx.beginPath();
-              ctx.arc(tx, ty, p.size, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          }
-        }
 
-        // Question particles ("今年圣诞节想不想和我一起？")
-        if (a.subStage === 'question' || a.subStage === 'disperse') {
-          const qP = a.subStage === 'question' ? easeOutCubic(Math.max(0, (dt - 0.35) / 1.1)) : 1;
-          for (let i = 0; i < a.questionParticles.length; i++) {
-            const p = a.questionParticles[i];
-            let tx = p.sx + (p.tx - p.sx) * qP;
-            let ty = p.sy + (p.ty - p.sy) * qP;
-            if (dispP > 0) {
-              tx += p.dvx * dispP * 95;
-              ty += p.dvy * dispP * 95;
-            }
-            const alpha = qP * (1 - dispP) * 0.92;
+            p.x += (tx - p.x) * 0.18;
+            p.y += (ty - p.y) * 0.18;
+
+            const alpha = (1 - dispP) * (0.75 + 0.25 * Math.sin(t * 4 + p.phase));
             if (alpha > 0.02) {
               ctx.globalAlpha = alpha;
               ctx.fillStyle = p.color;
               ctx.beginPath();
-              ctx.arc(tx, ty, p.size, 0, Math.PI * 2);
+              ctx.arc(p.x, p.y, p.size * (1 - combineP * 0.12), 0, Math.PI * 2);
               ctx.fill();
             }
           }
+
+          // Shape 2 ("你好呀") particles: appear during combine -> move up as Shape 3 -> disperse
+          if (combineP > 0.01) {
+            for (let i = 0; i < a.helloParticles.length; i++) {
+              const p = a.helloParticles[i];
+              let tx = p.sx + (p.tx - p.sx) * combineP;
+              let ty = p.sy + (p.ty - p.sy) * combineP - upP * (h < 700 ? 64 : 84);
+              if (dispP > 0) {
+                tx += p.dvx * dispP * 90;
+                ty += p.dvy * dispP * 90;
+              }
+              const alpha = combineP * (1 - dispP) * (0.75 + 0.25 * Math.sin(t * 4 + p.phase));
+              if (alpha > 0.02) {
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(tx, ty, p.size, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          }
+
+          // Question particles ("今年圣诞节想不想和我一起？")
+          if (a.subStage === 'question' || a.subStage === 'disperse') {
+            const qP = a.subStage === 'question' ? easeOutCubic(Math.max(0, (dt - 0.35) / 1.1)) : 1;
+            for (let i = 0; i < a.questionParticles.length; i++) {
+              const p = a.questionParticles[i];
+              let tx = p.sx + (p.tx - p.sx) * qP;
+              let ty = p.sy + (p.ty - p.sy) * qP;
+              if (dispP > 0) {
+                tx += p.dvx * dispP * 95;
+                ty += p.dvy * dispP * 95;
+              }
+              const alpha = qP * (1 - dispP) * 0.92;
+              if (alpha > 0.02) {
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(tx, ty, p.size, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          }
+          ctx.globalAlpha = 1;
         }
-        ctx.globalAlpha = 1;
       }
 
       // --- DOODLE CHARACTERS DRAG TO HOLD HANDS ---
@@ -510,7 +517,8 @@ export default function InteractiveStoryIntro({
 
       // --- LETTER PAPER APPEAR -> FOLD -> SLIDE INTO ENVELOPE -> FLY OUT ---
       if (a.subStage === 'letter') {
-        const lt = (now - a.letterStart) / 1000;
+        if (!a.letterStart) a.letterStart = now;
+        const lt = Math.max(0, (now - a.letterStart) / 1000);
         const cx = w * 0.5;
         const cy = h * 0.5;
 
@@ -825,7 +833,7 @@ export default function InteractiveStoryIntro({
 
     setHerName(trimmed);
     a.subStage = 'shatter';
-    a.stageStart = performance.now();
+    a.stageStart = 0;
     playChime(5, 0.14);
     setPhase('story');
   };
