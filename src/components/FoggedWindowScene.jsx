@@ -373,10 +373,11 @@ export default function FoggedWindowScene({ active, herName = '你', onComplete 
 
   return (
     <div
-      className="fixed inset-0 z-45 transition-all duration-[1200ms] ease-out"
+      className="fixed inset-0 z-45 transition-all duration-[1250ms]"
       style={{
+        transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
         opacity: entered && !fadingOut ? 1 : 0,
-        transform: fadingOut ? 'scale(1.04)' : entered ? 'scale(1)' : 'scale(1.02)',
+        transform: fadingOut ? 'scale(1.18)' : entered ? 'scale(1)' : 'scale(0.96)',
         backgroundColor: 'rgba(2, 5, 12, 0.56)',
         pointerEvents: fadingOut ? 'none' : 'auto',
       }}

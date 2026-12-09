@@ -259,8 +259,9 @@ export default function OilPaintingTreeScene({ open, onClose }) {
     scene.background = new THREE.Color(pal.bgHex);
     scene.fog = new THREE.FogExp2(pal.bgHex, 0.032);
 
+    const heroDist = isPortrait ? 13.8 : 10.6;
     const camera = new THREE.PerspectiveCamera(isPortrait ? 46 : 40, width / height, 0.1, 120);
-    camera.position.set(0, 1.6, isPortrait ? 13.8 : 10.6);
+    camera.position.set(0, -0.4, heroDist + 4.2);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(width, height);
@@ -540,6 +541,7 @@ export default function OilPaintingTreeScene({ open, onClose }) {
     window.addEventListener('resize', onResize);
 
     let lastPalId = pal.id;
+    let introDone = false;
     let raf = 0;
     const clock = new THREE.Clock();
 
@@ -547,6 +549,23 @@ export default function OilPaintingTreeScene({ open, onClose }) {
       const dt = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.elapsedTime;
       const curPal = paletteRef.current;
+
+      // Hollywood Gallery Entrance Crane Swoop (0.0s -> 2.4s)
+      if (!introDone) {
+        controls.enabled = false;
+        const p = Math.min(1, elapsed / 2.4);
+        const ease = 1 - Math.pow(1 - p, 3);
+        const ang = (1 - ease) * Math.PI * 0.68;
+        const rad = THREE.MathUtils.lerp(heroDist + 4.2, heroDist, ease);
+        const camY = THREE.MathUtils.lerp(-0.4, 1.6, ease) + Math.sin(ease * Math.PI) * 1.1;
+        camera.position.set(Math.sin(ang) * rad, camY, Math.cos(ang) * rad);
+        camera.lookAt(0, THREE.MathUtils.lerp(1.4, 0.4, ease), 0);
+        if (p >= 1) {
+          introDone = true;
+          controls.enabled = true;
+          controls.target.set(0, 0.4, 0);
+        }
+      }
 
       // Live palette switching
       if (curPal.id !== lastPalId) {

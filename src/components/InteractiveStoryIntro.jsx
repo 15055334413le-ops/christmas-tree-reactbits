@@ -225,6 +225,11 @@ export default function InteractiveStoryIntro({
     herName: initialName || '你',
     nameCenterOffset: 0,
     sparkTrail: [],
+    // Virtual Hollywood cinema camera state (smooth dolly, tracking pan & subtle bank)
+    camX: 0,
+    camY: 0,
+    camScale: 0.94,
+    camRot: 0,
   });
 
   useEffect(() => {
@@ -347,6 +352,56 @@ export default function InteractiveStoryIntro({
       const a = animRef.current;
 
       ctx.clearRect(0, 0, w, h);
+
+      // Compute smooth Hollywood virtual camera target for each story beat
+      let targetCamX = 0;
+      let targetCamY = 0;
+      let targetCamScale = 1.0;
+      let targetCamRot = 0;
+
+      if (a.subStage === 'shatter') {
+        targetCamScale = 1.05;
+      } else if (a.subStage === 'combine') {
+        targetCamX = -10;
+        targetCamScale = 1.03;
+      } else if (a.subStage === 'question') {
+        targetCamY = 14;
+        targetCamScale = 1.01;
+      } else if (a.subStage === 'disperse') {
+        targetCamScale = 0.93;
+      } else if (a.subStage === 'doodle') {
+        const distNow = Math.hypot(a.herX - a.meX, a.herY - a.meY);
+        const closeNow = Math.max(0, 1 - distNow / Math.max(w * 0.45, 240));
+        targetCamX = -((a.herX - w * 0.5) * 0.06);
+        targetCamY = -((a.herY - h * 0.54) * 0.05);
+        targetCamScale = 1.0 + closeNow * 0.08;
+      } else if (a.subStage === 'letter') {
+        const ltNow = a.letterStart ? Math.max(0, (now - a.letterStart) / 1000) : 0;
+        const exitNow = easeInOutCubic((ltNow - 4.4) / 1.05);
+        if (exitNow > 0.01) {
+          // Follow-cam tracking pan + subtle cinema bank following the departing sealed envelope
+          targetCamX = -exitNow * w * 0.14;
+          targetCamY = exitNow * h * 0.22;
+          targetCamScale = 1.14 - exitNow * 0.16;
+          targetCamRot = -exitNow * 0.045;
+        } else {
+          // Intimate close-up push-in during hand-holding, 3D half-fold & wax sealing
+          targetCamScale = 1.13;
+          targetCamY = -6;
+        }
+      }
+
+      a.camX += (targetCamX - a.camX) * 0.06;
+      a.camY += (targetCamY - a.camY) * 0.06;
+      a.camScale += (targetCamScale - a.camScale) * 0.055;
+      a.camRot += (targetCamRot - a.camRot) * 0.06;
+
+      // Apply subtle cinema camera transform around viewport center
+      ctx.save();
+      ctx.translate(w * 0.5 + a.camX, h * 0.5 + a.camY);
+      ctx.rotate(a.camRot);
+      ctx.scale(a.camScale, a.camScale);
+      ctx.translate(-w * 0.5, -h * 0.5);
 
       // Gentle ambient snowfall
       for (let i = 0; i < bgSnow.length; i++) {
@@ -1047,6 +1102,7 @@ export default function InteractiveStoryIntro({
       }
       ctx.globalAlpha = 1;
 
+      ctx.restore(); // end virtual cinema camera transform
       raf = requestAnimationFrame(render);
     };
     raf = requestAnimationFrame(render);

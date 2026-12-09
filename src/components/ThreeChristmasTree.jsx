@@ -361,8 +361,8 @@ export default function ThreeChristmasTree({
     targetMorph: 0,
     targetHeart: 0,
     herName: '',
-    cinemaMode: false,
-    cinemaTime: 0,
+    modeTransitionUntil: 0,
+    modeTransitionType: 'tree',
     waveProgress: 0,
     waveActive: false,
     beatEnergy: 0,
@@ -387,7 +387,6 @@ export default function ThreeChristmasTree({
   controlsDataRef.current.targetMorph = mode === 'galaxy' ? 1 : 0;
   controlsDataRef.current.targetHeart = heartMode || mode === 'name' ? 1 : 0;
   controlsDataRef.current.herName = herName;
-  controlsDataRef.current.cinemaMode = cinemaMode;
   controlsDataRef.current.introPaused = introPaused;
   controlsDataRef.current.goldSnow = goldSnow ? 1 : 0;
   controlsDataRef.current.theme = theme;
@@ -397,6 +396,13 @@ export default function ThreeChristmasTree({
   controlsDataRef.current.onGiftUnlocked = onGiftUnlocked;
   controlsDataRef.current.onSnowShake = onSnowShake;
   controlsDataRef.current.onCelebration = onCelebration;
+
+  useEffect(() => {
+    if (controlsDataRef.current.introDone) {
+      controlsDataRef.current.modeTransitionUntil = performance.now() + 1850;
+      controlsDataRef.current.modeTransitionType = mode;
+    }
+  }, [mode]);
 
   useEffect(() => {
     if (focusWishId) {
@@ -1804,58 +1810,9 @@ export default function ThreeChristmasTree({
         m.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.15);
       }
 
-      // Director's Cut Multi-Shot Cinema Mode OR Smooth Follow-Cam Focus OR Panoramic Wide-Shot
+      // Hollywood Transition Camera Choreography (Mode Swoops, Arc Ornament Tracking, Wide-Shot Crane & Handheld Breathing)
       const nowMs = performance.now();
-      if (data.introDone && data.cinemaMode) {
-        data.cinemaTime += dt;
-        const ct = data.cinemaTime;
-        // 4 iconic Hollywood shots cycling smoothly every 8 seconds with continuous sinusoidal technocrane flow
-        const shotCycle = (ct % 32) / 8; // 0..4
-        const shotIdx = Math.floor(shotCycle);
-        const st = shotCycle - shotIdx;
-        const sEase = st * st * (3 - 2 * st);
-
-        let desDist = heroDist;
-        let desY = 1.4;
-        let desTargetY = 0.35;
-        let orbitSpeed = 0.24;
-
-        if (shotIdx === 0) {
-          // Shot 1: Low-Angle Cathedral Tilt-Up (gliding low over snowfield looking up to North Star)
-          desDist = isPortrait ? 9.8 : 7.6;
-          desY = THREE.MathUtils.lerp(-0.95, 0.25, sEase);
-          desTargetY = THREE.MathUtils.lerp(1.45, 2.25, sEase);
-          orbitSpeed = 0.22;
-        } else if (shotIdx === 1) {
-          // Shot 2: Spiral Garland Macro Tracking Shot (gliding close up along the golden fairy-light spiral)
-          desDist = isPortrait ? 8.6 : 6.5;
-          desY = THREE.MathUtils.lerp(-0.3, 2.4, sEase);
-          desTargetY = THREE.MathUtils.lerp(-0.2, 2.0, sEase);
-          orbitSpeed = 0.36;
-        } else if (shotIdx === 2) {
-          // Shot 3: High Aerial Technocrane Sweep (looking down across glowing spruce crown & forest)
-          desDist = isPortrait ? 13.6 : 10.6;
-          desY = THREE.MathUtils.lerp(4.4, 3.1, sEase);
-          desTargetY = 0.2;
-          orbitSpeed = 0.26;
-        } else {
-          // Shot 4: IMAX Wide Establishing Hero Orbit
-          desDist = isPortrait ? 14.8 : 11.9;
-          desY = THREE.MathUtils.lerp(1.8, 1.35, sEase);
-          desTargetY = 0.4;
-          orbitSpeed = 0.18;
-        }
-
-        controls.autoRotate = false;
-        const desiredAng = ct * orbitSpeed;
-        const targetPos = new THREE.Vector3(
-          Math.sin(desiredAng) * desDist,
-          desY + Math.sin(ct * 0.7) * 0.08,
-          Math.cos(desiredAng) * desDist
-        );
-        camera.position.lerp(targetPos, 0.025);
-        controls.target.lerp(new THREE.Vector3(0, desTargetY, 0), 0.032);
-      } else if (data.introDone && nowMs < data.wideShotUntil) {
+      if (data.introDone && nowMs < data.wideShotUntil) {
         const wideTarget = new THREE.Vector3(0, 0.25, 0);
         controls.target.lerp(wideTarget, 0.05);
         const dir = camera.position.clone().sub(controls.target).normalize();
@@ -1864,12 +1821,37 @@ export default function ThreeChristmasTree({
         const nextDist = THREE.MathUtils.lerp(curDist, targetWideDist, 0.045);
         camera.position.copy(controls.target).addScaledVector(dir, nextDist);
         camera.position.y = THREE.MathUtils.lerp(camera.position.y, isPortrait ? 2.8 : 2.35, 0.04);
+      } else if (data.introDone && nowMs < data.modeTransitionUntil) {
+        const tType = data.modeTransitionType;
+        const dir = camera.position.clone().sub(controls.target).normalize();
+        const curDist = camera.position.distanceTo(controls.target);
+        if (tType === 'galaxy') {
+          // Sweeping pullback + upward crane arc as particles burst into Nebula
+          const nextDist = THREE.MathUtils.lerp(curDist, isPortrait ? 14.4 : 11.8, 0.05);
+          camera.position.copy(controls.target).addScaledVector(dir, nextDist);
+          camera.position.y = THREE.MathUtils.lerp(camera.position.y, 2.45, 0.045);
+          camera.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.014);
+        } else if (tType === 'name') {
+          // Silky front-and-center dolly-in framing the sculpted 3D particle name
+          const nextDist = THREE.MathUtils.lerp(curDist, heroDist * 0.92, 0.055);
+          camera.position.copy(controls.target).addScaledVector(dir, nextDist);
+          camera.position.y = THREE.MathUtils.lerp(camera.position.y, 0.75, 0.05);
+          controls.target.lerp(new THREE.Vector3(0, 0.55, 0), 0.06);
+        } else {
+          // Heroic dolly settle back into golden-ratio Christmas tree framing
+          const nextDist = THREE.MathUtils.lerp(curDist, heroDist, 0.05);
+          camera.position.copy(controls.target).addScaledVector(dir, nextDist);
+          camera.position.y = THREE.MathUtils.lerp(camera.position.y, 1.4, 0.045);
+          camera.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.01);
+        }
       } else if (data.introDone && data.focusTarget && nowMs < data.focusUntil) {
+        // Curved Steadicam arc tracking around clicked ornament / wish crystal
         controls.target.lerp(data.focusTarget, 0.06);
         const dir = camera.position.clone().sub(controls.target).normalize();
         const curDist = camera.position.distanceTo(controls.target);
         const nextDist = THREE.MathUtils.lerp(curDist, 6.4, 0.045);
         camera.position.copy(controls.target).addScaledVector(dir, nextDist);
+        camera.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.008);
       } else if (data.introDone) {
         // Subtle ARRI Alexa handheld breathing micro-float in standard view
         const breathY = 0.35 + Math.sin(elapsed * 0.55) * 0.028;
@@ -1896,9 +1878,9 @@ export default function ThreeChristmasTree({
           const nextDist = THREE.MathUtils.lerp(curDist, desiredDist, 0.1);
           camera.position.copy(controls.target).addScaledVector(dir, nextDist);
         }
-      } else if (!data.cinemaMode && data.targetHeart < 0.5) {
+      } else if (data.targetHeart < 0.5) {
         controls.autoRotate = true;
-      } else if (data.targetHeart >= 0.5) {
+      } else {
         controls.autoRotate = false;
         // Gently face the 3D name front-on so text is always crisp and legible (never mirrored)
         const curAz = controls.getAzimuthalAngle();
