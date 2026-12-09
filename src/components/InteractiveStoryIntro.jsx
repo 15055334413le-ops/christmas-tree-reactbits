@@ -765,7 +765,7 @@ export default function InteractiveStoryIntro({
     const a = animRef.current;
     a.herName = trimmed;
     a.herGender = gender;
-    a.meGender = gender === 'female' ? 'male' : 'female';
+    a.meGender = 'male';
 
     // Shatter modal into particles that map to Shape 1 -> Shape 3 right-slot
     const count = Math.max(shape1.pts.length, shape1InCombo.pts.length);
