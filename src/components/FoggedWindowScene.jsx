@@ -50,7 +50,7 @@ export default function FoggedWindowScene({ active, herName = '你', onComplete 
       fogCtx.globalCompositeOperation = 'source-over';
       fogCtx.clearRect(0, 0, w, h);
 
-      // Subtle cool-frost radial condensation: lighter in center so the glowing tree shines through, denser frost near cold window edges
+      // Subtle cool-frost radial condensation: translucent in center so the glowing tree shines through, denser frost near cold edges
       const baseGrad = fogCtx.createRadialGradient(
         w * 0.5,
         h * 0.48,
@@ -59,10 +59,10 @@ export default function FoggedWindowScene({ active, herName = '你', onComplete 
         h * 0.5,
         Math.max(w, h) * 0.72
       );
-      baseGrad.addColorStop(0, 'rgba(205, 224, 245, 0.24)');
-      baseGrad.addColorStop(0.55, 'rgba(190, 212, 238, 0.36)');
-      baseGrad.addColorStop(0.85, 'rgba(172, 198, 228, 0.48)');
-      baseGrad.addColorStop(1, 'rgba(155, 184, 218, 0.58)');
+      baseGrad.addColorStop(0, 'rgba(208, 226, 246, 0.34)');
+      baseGrad.addColorStop(0.55, 'rgba(192, 214, 240, 0.44)');
+      baseGrad.addColorStop(0.85, 'rgba(172, 198, 228, 0.54)');
+      baseGrad.addColorStop(1, 'rgba(155, 184, 218, 0.62)');
       fogCtx.fillStyle = baseGrad;
       fogCtx.fillRect(0, 0, w, h);
 
@@ -122,45 +122,51 @@ export default function FoggedWindowScene({ active, herName = '你', onComplete 
     };
     paintFogLayer();
 
-    // 2. Sample ordered left-to-right wipe path for "To {herName}"
+    // 2. Build crisp, exact text mask for "To {herName}" (no bloated circle smearing!)
     const labelText = `To ${herName || '你'}`;
     const isNarrow = w < 640;
-    const fontSize = Math.min(isNarrow ? 64 : 108, Math.floor((w * 0.78) / Math.max(3.5, labelText.length * 0.68)));
+    const fontSize = Math.min(
+      isNarrow ? 64 : 112,
+      Math.max(36, Math.floor((w * 0.78) / Math.max(3.2, labelText.length * 0.68)))
+    );
 
     const off = document.createElement('canvas');
     const offCtx = off.getContext('2d');
-    const font = `italic 600 ${fontSize}px "Instrument Serif", "Space Grotesk", "PingFang SC", "Microsoft YaHei", serif`;
+    const font = `600 ${fontSize}px "PingFang SC", "Microsoft YaHei", "Space Grotesk", "Instrument Serif", sans-serif`;
     offCtx.font = font;
-    const tw = Math.ceil(offCtx.measureText(labelText).width + 60);
-    const th = Math.ceil(fontSize * 1.7);
+    const tw = Math.ceil(offCtx.measureText(labelText).width + 64);
+    const th = Math.ceil(fontSize * 1.65);
     off.width = Math.max(1, tw);
     off.height = Math.max(1, th);
 
+    // Slight soft shadow gives natural finger-wiped softness while keeping every stroke 100% legible
     offCtx.font = font;
     offCtx.fillStyle = '#ffffff';
+    offCtx.shadowColor = '#ffffff';
+    offCtx.shadowBlur = isNarrow ? 2.5 : 4;
     offCtx.textAlign = 'center';
     offCtx.textBaseline = 'middle';
     offCtx.fillText(labelText, tw / 2, th / 2);
 
+    const textLeft = Math.round(w * 0.5 - tw / 2);
+    const textTop = Math.round(h * 0.48 - th / 2);
+
+    // Sample lower edges of actual strokes for condensation water droplets
     const imgData = offCtx.getImageData(0, 0, tw, th).data;
     const step = isNarrow ? 4 : 5;
-    const wipePoints = [];
     const lowerEdgeCandidates = [];
-
     for (let x = 0; x < tw; x += step) {
       let lowestYInCol = -1;
       for (let y = 0; y < th; y += step) {
-        if (imgData[(y * tw + x) * 4 + 3] > 110) {
-          const sx = w * 0.5 + (x - tw / 2);
-          const sy = h * 0.48 + (y - th / 2);
-          wipePoints.push({ x: sx, y: sy });
-          lowestYInCol = sy;
+        if (imgData[(y * tw + x) * 4 + 3] > 140) {
+          lowestYInCol = y;
         }
       }
-      if (lowestYInCol > 0 && Math.random() < 0.34) {
+      if (lowestYInCol > 0 && Math.random() < 0.36) {
         lowerEdgeCandidates.push({
-          x: w * 0.5 + (x - tw / 2),
-          y: lowestYInCol + (isNarrow ? 6 : 9),
+          localX: x,
+          x: textLeft + x,
+          y: textTop + lowestYInCol + (isNarrow ? 3 : 4),
         });
       }
     }
@@ -216,9 +222,8 @@ export default function FoggedWindowScene({ active, herName = '你', onComplete 
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
 
-    let wipeCursor = 0;
+    let prevRevealX = 0;
     let edgeCursor = 0;
-    const brushRadius = isNarrow ? 9.5 : 13.5;
     const startTime = performance.now();
     let fadeTriggered = false;
     let doneTriggered = false;
@@ -268,27 +273,61 @@ export default function FoggedWindowScene({ active, herName = '你', onComplete 
     const render = (now) => {
       const elapsed = (now - startTime) / 1000;
 
-      // Progressive wipe of "To {herName}" after glass has gently settled (1.05s -> 3.45s)
-      if (elapsed > 1.05 && wipeCursor < wipePoints.length) {
+      // Progressive left-to-right exact text-mask wipe of "To {herName}" (1.05s -> 3.45s)
+      let currentRevealX = prevRevealX;
+      if (elapsed > 1.05 && prevRevealX < tw) {
         const p = Math.min(1, (elapsed - 1.05) / 2.4);
-        const targetIdx = Math.floor(p * wipePoints.length);
-        while (wipeCursor < targetIdx) {
-          const pt = wipePoints[wipeCursor];
-          eraseFogCircle(pt.x, pt.y, brushRadius);
-          wipeCursor++;
+        currentRevealX = Math.ceil(p * tw);
+        const stripW = currentRevealX - prevRevealX;
+        if (stripW > 0) {
+          fogCtx.save();
+          fogCtx.globalCompositeOperation = 'destination-out';
+          // Stamp the exact crisp text mask slice so wiped strokes are 100% transparent and legible
+          fogCtx.drawImage(
+            off,
+            prevRevealX,
+            0,
+            stripW,
+            th,
+            textLeft + prevRevealX,
+            textTop,
+            stripW,
+            th
+          );
+          fogCtx.restore();
+          prevRevealX = currentRevealX;
         }
 
-        // Spawn condensation droplets along the lower edges as strokes pass
-        const targetEdge = Math.floor(p * lowerEdgeCandidates.length);
-        while (edgeCursor < targetEdge) {
+        // Spawn condensation droplets along the lower edges as the wipe sweeps past
+        while (
+          edgeCursor < lowerEdgeCandidates.length &&
+          lowerEdgeCandidates[edgeCursor].localX <= currentRevealX
+        ) {
           const ep = lowerEdgeCandidates[edgeCursor];
           spawnDroplet(ep.x, ep.y, true);
           edgeCursor++;
         }
       }
 
-      // Render & animate trickling water droplets
+      // Render subtle wet condensation rim around wiped letters + trickling water droplets
       dropCtx.clearRect(0, 0, w, h);
+
+      if (prevRevealX > 0) {
+        dropCtx.save();
+        dropCtx.beginPath();
+        dropCtx.rect(textLeft, textTop - 10, prevRevealX, th + 20);
+        dropCtx.clip();
+        dropCtx.font = font;
+        dropCtx.textAlign = 'center';
+        dropCtx.textBaseline = 'middle';
+        dropCtx.lineWidth = isNarrow ? 1.4 : 1.9;
+        dropCtx.strokeStyle = 'rgba(235, 248, 255, 0.32)';
+        dropCtx.shadowColor = 'rgba(200, 230, 255, 0.25)';
+        dropCtx.shadowBlur = 4;
+        dropCtx.strokeText(labelText, w * 0.5, h * 0.48);
+        dropCtx.restore();
+      }
+
       for (let i = 0; i < droplets.length; i++) {
         const d = droplets[i];
         d.alpha = Math.min(0.95, d.alpha + 0.06);
@@ -297,7 +336,7 @@ export default function FoggedWindowScene({ active, herName = '你', onComplete 
           d.traveled += d.vy;
           // Heavy trickling droplets carve a thin clear water track through the fog
           if (d.vy > 0.12) {
-            eraseFogCircle(d.x, d.y - d.r * 0.5, d.r * 0.85);
+            eraseFogCircle(d.x, d.y - d.r * 0.5, d.r * 0.72);
           }
         }
         drawDroplet(d);
