@@ -50,7 +50,7 @@ export default function FoggedWindowScene({ active, herName = '你', onComplete 
       fogCtx.globalCompositeOperation = 'source-over';
       fogCtx.clearRect(0, 0, w, h);
 
-      // Subtle cool-frost radial condensation: translucent in center so the glowing tree shines through, denser frost near cold edges
+      // Subtle cool-frost radial condensation over the dimmed night glass
       const baseGrad = fogCtx.createRadialGradient(
         w * 0.5,
         h * 0.48,
@@ -59,10 +59,10 @@ export default function FoggedWindowScene({ active, herName = '你', onComplete 
         h * 0.5,
         Math.max(w, h) * 0.72
       );
-      baseGrad.addColorStop(0, 'rgba(208, 226, 246, 0.34)');
-      baseGrad.addColorStop(0.55, 'rgba(192, 214, 240, 0.44)');
-      baseGrad.addColorStop(0.85, 'rgba(172, 198, 228, 0.54)');
-      baseGrad.addColorStop(1, 'rgba(155, 184, 218, 0.62)');
+      baseGrad.addColorStop(0, 'rgba(205, 224, 246, 0.42)');
+      baseGrad.addColorStop(0.55, 'rgba(188, 212, 240, 0.52)');
+      baseGrad.addColorStop(0.85, 'rgba(168, 196, 228, 0.62)');
+      baseGrad.addColorStop(1, 'rgba(150, 180, 216, 0.70)');
       fogCtx.fillStyle = baseGrad;
       fogCtx.fillRect(0, 0, w, h);
 
@@ -342,12 +342,12 @@ export default function FoggedWindowScene({ active, herName = '你', onComplete 
         drawDroplet(d);
       }
 
-      // Fade out window gracefully after 5.4s to unveil the full crystal-clear 3D Christmas tree
-      if (elapsed > 5.4 && !fadeTriggered) {
+      // Fade out window & restore full background brightness smoothly after 5.15s
+      if (elapsed > 5.15 && !fadeTriggered) {
         fadeTriggered = true;
         setFadingOut(true);
       }
-      if (elapsed > 6.5 && !doneTriggered) {
+      if (elapsed > 6.35 && !doneTriggered) {
         doneTriggered = true;
         onCompleteRef.current?.();
         return;
@@ -373,10 +373,11 @@ export default function FoggedWindowScene({ active, herName = '你', onComplete 
 
   return (
     <div
-      className="fixed inset-0 z-45 transition-all duration-[1100ms] ease-out"
+      className="fixed inset-0 z-45 transition-all duration-[1200ms] ease-out"
       style={{
         opacity: entered && !fadingOut ? 1 : 0,
         transform: fadingOut ? 'scale(1.04)' : entered ? 'scale(1)' : 'scale(1.02)',
+        backgroundColor: 'rgba(2, 5, 12, 0.56)',
         pointerEvents: fadingOut ? 'none' : 'auto',
       }}
     >
