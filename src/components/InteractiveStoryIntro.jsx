@@ -282,14 +282,14 @@ export default function InteractiveStoryIntro({
       playStarBurst();
       setPhase('letter');
 
-      // Hand off to glowing 3D tree + fogged window right as envelope exits
+      // Hand off to glowing 3D tree + fogged window right as sealed envelope exits
       setTimeout(() => {
         setExiting(true);
         onComplete?.(a.herName);
-      }, 4550);
+      }, 5050);
       setTimeout(() => {
         setPhase('done');
-      }, 5300);
+      }, 5800);
     };
 
     const onPointerDown = (e) => {
@@ -526,16 +526,19 @@ export default function InteractiveStoryIntro({
         const cy = h * 0.5;
 
         // Sub-timings:
-        // 0.0 -> 0.8s: Hold hands + heart pops above
-        // 0.8 -> 2.1s: Doodles shrink onto appearing letter paper behind them
-        // 2.1 -> 3.1s: Letter folds vertically & slides down into envelope
-        // 3.1 -> 3.9s: Envelope flap closes + wax seal glows
-        // 3.9 -> 5.0s: Sealed envelope glides upward & exits screen!
-        const paperP = easeInOutCubic((lt - 0.75) / 1.15);
-        const foldP = easeInOutCubic((lt - 2.15) / 0.9);
-        const envAppearP = easeOutCubic((lt - 2.3) / 0.6);
-        const flapCloseP = easeInOutCubic((lt - 3.1) / 0.65);
-        const exitP = easeInOutCubic((lt - 3.9) / 1.0);
+        // 0.0 -> 0.75s: Hold hands + heart pops above
+        // 0.75 -> 1.80s: Parchment letter unfolds behind doodles as doodles settle onto lower half
+        // 1.85 -> 2.85s: Authentic 3D hinged half-fold (top half folds 0° -> 180° over doodles with cast shadow)
+        // 2.35 -> 2.95s: Luxury envelope rises underneath
+        // 2.80 -> 3.50s: Folded letter slides cleanly down inside the open envelope pocket
+        // 3.45 -> 4.18s: Envelope flap folds shut + 3D wax seal stamps down
+        // 4.40 -> 5.45s: Sealed envelope glides upward & exits screen!
+        const paperP = easeInOutCubic((lt - 0.72) / 1.05);
+        const foldP = easeInOutCubic((lt - 1.85) / 1.0);
+        const envAppearP = easeOutCubic((lt - 2.35) / 0.6);
+        const slideP = easeInOutCubic((lt - 2.8) / 0.7);
+        const flapCloseP = easeInOutCubic((lt - 3.45) / 0.72);
+        const exitP = easeInOutCubic((lt - 4.4) / 1.05);
 
         const exitX = exitP * w * 0.42;
         const exitY = -exitP * h * 0.72;
@@ -615,75 +618,98 @@ export default function InteractiveStoryIntro({
           ctx.restore();
         }
 
-        // 2. Refined Parchment Letter Sheet with Gold Hairline Border & Fold Crease
-        const paperScaleY = 1 - foldP * 0.52;
-        const paperShiftY = foldP * 32;
-        if (paperP > 0.01) {
-          ctx.save();
-          ctx.translate(0, paperShiftY);
-          ctx.scale(1, paperScaleY);
-          ctx.globalAlpha = paperP * exitAlpha * (1 - flapCloseP * 0.78);
+        // 2 & 3. Authentic 3D Hinged Half-Fold Letter Sheet + Doodles Settling on Lower Half -> Sliding into Envelope
+        const halfH = baseCardH / 2;
+        const paperOriginY = -12 + slideP * 44; // slides down cleanly inside the envelope pocket
+        const foldAngle = foldP * Math.PI; // 0 -> PI (0° -> 180°)
+        const cosA = Math.cos(foldAngle);
+        const sinA = Math.sin(foldAngle);
+        const letterAlpha = exitAlpha * (1 - Math.max(0, (flapCloseP - 0.55) / 0.45));
 
+        const drawStationeryFrontContent = (drawDoodlesHere = false) => {
           // Warm cream-to-ivory parchment gradient
-          const paperGrad = ctx.createLinearGradient(-baseCardW / 2, -baseCardH / 2, baseCardW / 2, baseCardH / 2);
+          const paperGrad = ctx.createLinearGradient(-baseCardW / 2, -halfH, baseCardW / 2, halfH);
           paperGrad.addColorStop(0, '#fffdf7');
-          paperGrad.addColorStop(0.6, '#fbf3e4');
+          paperGrad.addColorStop(0.55, '#fbf3e4');
           paperGrad.addColorStop(1, '#f3e5cc');
           ctx.fillStyle = paperGrad;
-          ctx.shadowColor = 'rgba(0,0,0,0.45)';
-          ctx.shadowBlur = 24;
           ctx.beginPath();
-          ctx.roundRect(-baseCardW / 2, -baseCardH / 2, baseCardW, baseCardH, 7);
+          ctx.roundRect(-baseCardW / 2, -halfH, baseCardW, baseCardH, 7);
           ctx.fill();
-          ctx.shadowBlur = 0;
 
           // Delicate gold stationery inner border
-          ctx.strokeStyle = 'rgba(186, 148, 86, 0.42)';
+          ctx.strokeStyle = 'rgba(186, 148, 86, 0.45)';
           ctx.lineWidth = 1;
-          ctx.strokeRect(-baseCardW / 2 + 9, -baseCardH / 2 + 9, baseCardW - 18, baseCardH - 18);
+          ctx.strokeRect(-baseCardW / 2 + 9, -halfH + 9, baseCardW - 18, baseCardH - 18);
 
-          // Subtle ruled letter lines & header
+          // Subtle ruled letter lines
           ctx.strokeStyle = 'rgba(180, 150, 102, 0.22)';
           ctx.lineWidth = 0.9;
-          for (let ly = -58; ly <= 78; ly += 27) {
+          for (let ly = -54; ly <= 84; ly += 26) {
             ctx.beginPath();
             ctx.moveTo(-baseCardW / 2 + 24, ly);
             ctx.lineTo(baseCardW / 2 - 24, ly);
             ctx.stroke();
           }
 
-          // Subtle horizontal fold shadow as paper folds into envelope
-          if (foldP > 0.05) {
-            const creaseGrad = ctx.createLinearGradient(0, -14, 0, 14);
-            creaseGrad.addColorStop(0, 'rgba(120, 90, 50, 0)');
-            creaseGrad.addColorStop(0.5, `rgba(110, 82, 46, ${foldP * 0.22})`);
-            creaseGrad.addColorStop(1, 'rgba(120, 90, 50, 0)');
-            ctx.fillStyle = creaseGrad;
-            ctx.fillRect(-baseCardW / 2, -14, baseCardW, 28);
-          }
-
+          // Header on upper half
           ctx.fillStyle = '#82613b';
           ctx.font = 'italic 14px Georgia, serif';
           ctx.textAlign = 'center';
-          ctx.fillText(`Dear ${a.herName}, Merry Christmas`, 0, -82);
-          ctx.restore();
-        }
+          ctx.fillText(`Dear ${a.herName}, Merry Christmas`, 0, -68);
 
-        // 3. The Two Hand-Holding Doodles (shrink from 1.1 -> 0.62 onto the paper & fold with it!)
-        const doodleScale = (1.1 - paperP * 0.46) * (1 - foldP * 0.25);
-        const doodleGap = 18 * (doodleScale / 1.1);
-        const doodleY = paperShiftY + paperP * 14;
-        const doodleStroke = paperP > 0.5 ? '#2d2620' : '#f8fafc';
-        const doodleAlpha = (1 - flapCloseP * 0.9) * exitAlpha;
+          // Tiny gold decorative divider below header
+          ctx.strokeStyle = 'rgba(186, 148, 86, 0.5)';
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.moveTo(-36, -50);
+          ctx.lineTo(36, -50);
+          ctx.stroke();
 
-        if (doodleAlpha > 0.02) {
+          if (drawDoodlesHere) {
+            const dScale = 0.62;
+            const dGap = 18 * (dScale / 1.1);
+            const dY = 56;
+            drawDoodlePerson(ctx, -dGap, dY, dScale, a.herGender, true, true, t, '#2d2620');
+            drawDoodlePerson(ctx, dGap, dY, dScale, a.meGender, true, false, t, '#2d2620');
+
+            // Floating vector heart above joined hands
+            ctx.save();
+            ctx.translate(0, dY - 50 * dScale);
+            ctx.scale(0.75 * dScale, 0.75 * dScale);
+            ctx.fillStyle = '#fb7185';
+            ctx.beginPath();
+            ctx.moveTo(0, 6);
+            ctx.bezierCurveTo(-12, -2, -12, -14, 0, -6);
+            ctx.bezierCurveTo(12, -14, 12, -2, 0, 6);
+            ctx.fill();
+            ctx.restore();
+          }
+        };
+
+        // Pre-paper transition: hand-holding doodles shrink smoothly onto the lower half of the appearing sheet
+        if (paperP < 0.99 && letterAlpha > 0.02) {
+          // Appear full parchment behind doodles as paperP ramps 0 -> 1
+          if (paperP > 0.01) {
+            ctx.save();
+            ctx.translate(0, paperOriginY);
+            ctx.scale(0.92 + paperP * 0.08, 0.92 + paperP * 0.08);
+            ctx.globalAlpha = paperP * letterAlpha;
+            ctx.shadowColor = 'rgba(0,0,0,0.42)';
+            ctx.shadowBlur = 24;
+            drawStationeryFrontContent(false);
+            ctx.restore();
+          }
+
+          const doodleScale = 1.1 - paperP * 0.48;
+          const doodleGap = 18 * (doodleScale / 1.1);
+          const doodleY = paperP * (paperOriginY + 56);
+          const doodleStroke = paperP > 0.48 ? '#2d2620' : '#f8fafc';
           ctx.save();
-          ctx.globalAlpha = doodleAlpha;
-          ctx.scale(1, 1 - foldP * 0.48);
+          ctx.globalAlpha = letterAlpha;
           drawDoodlePerson(ctx, -doodleGap, doodleY, doodleScale, a.herGender, true, true, t, doodleStroke);
           drawDoodlePerson(ctx, doodleGap, doodleY, doodleScale, a.meGender, true, false, t, doodleStroke);
 
-          // Floating vector heart above joined hands (no emoji)
           const heartPop = Math.min(1, lt * 3) * doodleScale;
           ctx.save();
           ctx.translate(0, doodleY - 50 * doodleScale);
@@ -695,6 +721,94 @@ export default function InteractiveStoryIntro({
           ctx.bezierCurveTo(12, -14, 12, -2, 0, 6);
           ctx.fill();
           ctx.restore();
+          ctx.restore();
+        } else if (letterAlpha > 0.02) {
+          // Authentic 3D hinged half-fold (clipped cleanly above envelope bottom so it slides inside)
+          ctx.save();
+          if (slideP > 0.01) {
+            ctx.beginPath();
+            ctx.rect(-baseCardW, -h, baseCardW * 2, h + botY - 4);
+            ctx.clip();
+          }
+          ctx.translate(0, paperOriginY);
+          ctx.globalAlpha = letterAlpha;
+
+          // (A) Stationary Bottom Half (y = 0 -> +halfH) containing the hand-holding doodles
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(-baseCardW / 2 - 4, 0, baseCardW + 8, halfH + 6);
+          ctx.clip();
+          ctx.shadowColor = 'rgba(0,0,0,0.42)';
+          ctx.shadowBlur = 22;
+          drawStationeryFrontContent(true);
+          ctx.shadowBlur = 0;
+
+          // Dynamic cast shadow thrown onto bottom half by the closing top flap
+          if (foldP > 0.02) {
+            const shadowDepth = Math.min(halfH, 16 + sinA * halfH * 0.72 + (foldAngle > Math.PI / 2 ? (-cosA) * halfH : 0));
+            const castGrad = ctx.createLinearGradient(0, 0, 0, Math.max(12, shadowDepth));
+            castGrad.addColorStop(0, `rgba(68, 48, 26, ${0.18 + sinA * 0.24})`);
+            castGrad.addColorStop(0.65, `rgba(68, 48, 26, ${0.06 + sinA * 0.12})`);
+            castGrad.addColorStop(1, 'rgba(68, 48, 26, 0)');
+            ctx.fillStyle = castGrad;
+            ctx.fillRect(-baseCardW / 2, 0, baseCardW, shadowDepth);
+          }
+          ctx.restore();
+
+          // (B) Hinged Top Half rotating 0° -> 180° around the center crease (y = 0)
+          if (cosA >= 0) {
+            // 0° -> 90°: Front face foreshortening & tilting away from overhead light
+            ctx.save();
+            ctx.scale(1, Math.max(0.004, cosA));
+            ctx.beginPath();
+            ctx.rect(-baseCardW / 2 - 4, -halfH - 4, baseCardW + 8, halfH + 4);
+            ctx.clip();
+            drawStationeryFrontContent(false);
+
+            // Progressive grazing-angle paper shading
+            ctx.fillStyle = `rgba(92, 68, 38, ${(1 - cosA) * 0.3})`;
+            ctx.fillRect(-baseCardW / 2, -halfH, baseCardW, halfH);
+            ctx.restore();
+          } else {
+            // 90° -> 180°: Back side of the folded parchment closing down over the doodles
+            const backH = Math.max(2, (-cosA) * halfH);
+            ctx.save();
+
+            // Soft shadow under the moving leading edge of the folded flap
+            ctx.shadowColor = `rgba(48, 32, 16, ${0.28 * sinA + 0.12})`;
+            ctx.shadowBlur = 12;
+            ctx.shadowOffsetY = 4;
+
+            const backGrad = ctx.createLinearGradient(0, 0, 0, backH);
+            const lit = 0.72 + (-cosA) * 0.28;
+            backGrad.addColorStop(0, `rgb(${Math.round(238 * lit)}, ${Math.round(224 * lit)}, ${Math.round(196 * lit)})`);
+            backGrad.addColorStop(0.6, `rgb(${Math.round(248 * lit)}, ${Math.round(238 * lit)}, ${Math.round(216 * lit)})`);
+            backGrad.addColorStop(1, `rgb(${Math.round(232 * lit)}, ${Math.round(216 * lit)}, ${Math.round(186 * lit)})`);
+            ctx.fillStyle = backGrad;
+            ctx.beginPath();
+            ctx.roundRect(-baseCardW / 2, 0, baseCardW, backH, [2, 2, 7, 7]);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.shadowOffsetY = 0;
+
+            // Delicate inner gold border peeking on the folded paper back
+            if (backH > 22) {
+              ctx.strokeStyle = 'rgba(186, 148, 86, 0.32)';
+              ctx.lineWidth = 0.9;
+              ctx.strokeRect(-baseCardW / 2 + 9, 6, baseCardW - 18, backH - 14);
+            }
+
+            // Crisp paper-fold bevel highlight along the top crease (y = 0)
+            ctx.strokeStyle = 'rgba(255, 252, 244, 0.65)';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(-baseCardW / 2 + 2, 0.8);
+            ctx.lineTo(baseCardW / 2 - 2, 0.8);
+            ctx.stroke();
+
+            ctx.restore();
+          }
+
           ctx.restore();
         }
 
