@@ -41,7 +41,7 @@ const CINEMA_OPTICS_SHADER = {
     vec3 brightSample(vec2 uv) {
       vec3 c = texture2D(tDiffuse, clamp(uv, 0.001, 0.999)).rgb;
       float l = dot(c, vec3(0.299, 0.587, 0.114));
-      return c * smoothstep(0.68, 1.15, l);
+      return c * smoothstep(0.78, 1.25, l);
     }
 
     void main() {
@@ -71,11 +71,16 @@ const CINEMA_OPTICS_SHADER = {
       float vig = 1.0 - smoothstep(0.28, 0.92, r2 * 1.35) * 0.28;
       col *= vig;
 
-      // Ultra-fine 35mm organic film grain (removes banding, adds photorealistic texture)
-      float grain = (rand(vUv * vec2(800.0, 450.0) + fract(uTime * 17.3)) - 0.5) * uGrain;
-      col += grain * (0.45 + 0.55 * base.a);
+      // Compute clean luminance-keyed alpha so UnrealBloomPass's black void stays 100% transparent
+      // over WinterSkyShader while dark evergreen pine needles & cedar bark stay 100% rich & solid!
+      float peak = max(col.r, max(col.g, col.b));
+      float outAlpha = smoothstep(0.012, 0.085, peak);
 
-      gl_FragColor = vec4(max(col, 0.0), base.a);
+      // Ultra-fine 35mm organic film grain (only on visible scene pixels, never clouding empty sky)
+      float grain = (rand(vUv * vec2(800.0, 450.0) + fract(uTime * 17.3)) - 0.5) * uGrain;
+      col += grain * outAlpha;
+
+      gl_FragColor = vec4(max(col, 0.0), outAlpha);
     }
   `,
 };
@@ -187,6 +192,31 @@ const TREE_VERTEX_SHADER = `
   }
 `;
 
+const FOLIAGE_FRAGMENT_SHADER = `
+  varying vec3 vColor;
+  varying float vAlpha;
+  varying float vIsLight;
+  varying float vRole;
+  varying float vPhase;
+
+  void main() {
+    vec2 uv = gl_PointCoord - vec2(0.5);
+    float d = length(uv);
+    if (d > 0.5) discard;
+
+    // Rich solid-feeling velvety pine needle / cedar bark / snow-dust disc (NormalBlending: preserves true Christmas green!)
+    float disc = smoothstep(0.5, 0.14, d);
+    float alpha = disc * vAlpha;
+    if (alpha < 0.24) discard;
+
+    // Subtle specular highlight at center of needle / snow crystal
+    float sheen = exp(-d * d * 18.0);
+    vec3 highlight = vRole > 1.5 && vRole < 2.5 ? vec3(1.0, 1.0, 1.0) : vColor * 1.22;
+    vec3 col = mix(vColor, highlight, sheen * 0.28);
+    gl_FragColor = vec4(col, alpha);
+  }
+`;
+
 const TREE_FRAGMENT_SHADER = `
   varying vec3 vColor;
   varying float vAlpha;
@@ -199,27 +229,15 @@ const TREE_FRAGMENT_SHADER = `
     float d = length(uv);
     if (d > 0.5) discard;
 
-    // Optical bokeh falloff + luminous core
-    float soft = exp(-d * d * 12.5);
-    float core = exp(-d * d * 46.0);
+    // Luminous HDR fairy-light core + 4-point lens diffraction starburst
+    float soft = exp(-d * d * 13.0);
+    float core = exp(-d * d * 48.0);
+    float ang = atan(uv.y, uv.x) + vPhase * 0.15;
+    float cross4 = pow(abs(cos(ang * 2.0)), 14.0);
+    float starRay = cross4 * smoothstep(0.5, 0.02, d) * 0.55;
 
-    // Subtle 4-point lens diffraction starburst on fairy lights (vIsLight > 0.5)
-    float starRay = 0.0;
-    if (vIsLight > 0.5) {
-      float ang = atan(uv.y, uv.x) + vPhase * 0.15;
-      float cross4 = pow(abs(cos(ang * 2.0)), 14.0);
-      starRay = cross4 * smoothstep(0.5, 0.02, d) * 0.58;
-    }
-
-    // Crisp crystalline glint on bough snow dust (vRole ~ 2.0)
-    float snowGlint = 0.0;
-    if (vRole > 1.5 && vRole < 2.5) {
-      snowGlint = exp(-d * d * 28.0) * 0.35;
-    }
-
-    float alpha = (soft * 0.84 + core * 0.62 + starRay + snowGlint) * vAlpha;
-    vec3 hotCore = vIsLight > 0.5 ? vec3(1.0, 0.98, 0.90) : vec3(0.95, 1.0, 0.98);
-    vec3 col = mix(vColor, hotCore, clamp(core * (vIsLight > 0.5 ? 0.82 : 0.22) + starRay * 0.55, 0.0, 1.0));
+    float alpha = (soft * 0.85 + core * 0.65 + starRay) * vAlpha;
+    vec3 col = mix(vColor, vec3(1.0, 0.98, 0.90), clamp(core * 0.72 + starRay * 0.45, 0.0, 1.0));
     gl_FragColor = vec4(col, alpha);
   }
 `;
@@ -410,15 +428,15 @@ export default function ThreeChristmasTree({
     composer.addPass(new RenderPass(scene, camera));
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(width, height),
-      theme.bloomStrength || 0.62,
-      0.55,
-      0.38
+      theme.bloomStrength || 0.56,
+      0.52,
+      0.50
     );
     composer.addPass(bloomPass);
 
     // Hollywood Panavision Anamorphic Optics + Subtle Film Grain + Lens Vignette
     const cinemaPass = new ShaderPass(CINEMA_OPTICS_SHADER);
-    cinemaPass.uniforms.uFlareStrength.value = isPortrait ? 0.24 : 0.34;
+    cinemaPass.uniforms.uFlareStrength.value = isPortrait ? 0.18 : 0.24;
     composer.addPass(cinemaPass);
 
     // Smooth 3D OrbitControls
@@ -451,13 +469,16 @@ export default function ThreeChristmasTree({
     scene.add(coolRim);
 
     // Botanically sculpted ultra-detailed particle Christmas tree (56k desktop / 26k mobile)
+    // Split into NormalBlending Foliage/Bark/Snow (rich deep evergreen green, zero white washout!)
+    // + AdditiveBlending Festive Lights/Garlands (HDR glowing gold, ruby red, emerald & candlelight!)
     const isMobile = width < 768;
     const PARTICLE_COUNT = isMobile ? 26000 : 56000;
     const TRUNK_COUNT = isMobile ? 800 : 1600;
-    const CROWN_COUNT = isMobile ? 650 : 1400;
-    const FOLIAGE_COUNT = isMobile ? 18500 : 40000;
-    const SNOW_DUST_COUNT = isMobile ? 2850 : 6200;
+    const CROWN_COUNT = isMobile ? 700 : 1500;
+    const FOLIAGE_COUNT = isMobile ? 19000 : 41000;
+    const SNOW_DUST_COUNT = isMobile ? 1700 : 3700;
     const FOLIAGE_SPLIT = TRUNK_COUNT + CROWN_COUNT + FOLIAGE_COUNT + SNOW_DUST_COUNT;
+    const INNER_LIGHTS_COUNT = isMobile ? 1100 : 2400;
 
     const positions = new Float32Array(PARTICLE_COUNT * 3);
     const galaxyPos = new Float32Array(PARTICLE_COUNT * 3);
@@ -470,13 +491,14 @@ export default function ThreeChristmasTree({
     const particleRole = new Uint8Array(PARTICLE_COUNT); // 0=trunk, 1=foliage, 2=snowDust, 3=garland/light
     const particleRadial = new Float32Array(PARTICLE_COUNT); // 0=deep inner -> 1=outer frosted tip
 
-    const colShadow = new THREE.Color('#041b13');
+    const colShadow = new THREE.Color('#042412');
     const colCore = new THREE.Color(theme.pineCore);
     const colTip = new THREE.Color(theme.pineTip);
     const colGold = new THREE.Color(theme.goldLight);
     const colWarm = new THREE.Color(theme.warmWhite);
-    const colBark = new THREE.Color('#3b2314');
-    const colSnowWhite = new THREE.Color('#ffffff');
+    const colRuby = new THREE.Color('#ef4444');
+    const colBark = new THREE.Color('#4a2810');
+    const colSnowWhite = new THREE.Color('#f0f9ff');
 
     // Pre-generate 16 phyllotactic branch whorls (real Norway Spruce / Fraser Fir architecture)
     const WHORLS = 16;
@@ -576,60 +598,72 @@ export default function ThreeChristmasTree({
         z = Math.sin(br.angle) * radial + Math.sin(twigAngle) * twigSpread;
         y = br.yWhorl + droop + needleClusterY;
 
-        // Inner warm micro-lights tucked deeply inside boughs (3.4%)
-        if (Math.random() < 0.034 && s > 0.32) {
-          const c = Math.random() < 0.48 ? colWarm : colGold;
-          colors[i3] = c.r;
-          colors[i3 + 1] = c.g;
-          colors[i3 + 2] = c.b;
-          sizes[i] = 0.26 + Math.random() * 0.06;
-          isLight[i] = 1.0;
-          particleRole[i] = 3;
-          roles[i] = 3.0;
-          particleRadial[i] = s;
-        } else {
-          // Ambient occlusion: dark shadow interior -> rich spruce mid -> bright frosted tips
-          const c =
-            s < 0.35
-              ? colShadow.clone().lerp(colCore, s / 0.35)
-              : colCore.clone().lerp(colTip, (s - 0.35) / 0.65);
-          colors[i3] = c.r;
-          colors[i3 + 1] = c.g;
-          colors[i3 + 2] = c.b;
-          sizes[i] = 0.13 + Math.random() * 0.16;
-          isLight[i] = 0.0;
-          particleRole[i] = 1;
-          roles[i] = 1.0;
-          particleRadial[i] = s;
-        }
+        // Ambient occlusion: deep forest interior -> rich classic Christmas green -> vibrant sunlit spruce tips
+        const hueJitter = (Math.random() - 0.5) * 0.08;
+        const c =
+          s < 0.35
+            ? colShadow.clone().lerp(colCore, s / 0.35)
+            : colCore.clone().lerp(colTip, (s - 0.35) / 0.65);
+        c.offsetHSL(hueJitter * 0.3, 0.04, hueJitter * 0.4);
+        colors[i3] = c.r;
+        colors[i3 + 1] = c.g;
+        colors[i3 + 2] = c.b;
+        sizes[i] = 0.16 + Math.random() * 0.18;
+        isLight[i] = 0.0;
+        particleRole[i] = 1;
+        roles[i] = 1.0;
+        particleRadial[i] = s;
       } else if (i < FOLIAGE_SPLIT) {
-        // Layer 3: Pure white snow dusted on upper boughs + delicate crystalline frost icicle wisps on outer tips
+        // Layer 3: Crisp pure-white snow dusted delicately on upper boughs + frost icicle tips
         const br = branches[i % branches.length];
         tNorm = br.wt;
-        const isIcicleWisp = Math.random() < 0.12 && br.wt > 0.2;
-        const s = isIcicleWisp ? 0.78 + Math.random() * 0.22 : 0.38 + Math.random() * 0.62;
-        const lateral = (Math.random() - 0.5) * (isIcicleWisp ? 0.08 : 0.1 + br.len * 0.15);
+        const isIcicleWisp = Math.random() < 0.1 && br.wt > 0.2;
+        const s = isIcicleWisp ? 0.8 + Math.random() * 0.2 : 0.45 + Math.random() * 0.55;
+        const lateral = (Math.random() - 0.5) * (isIcicleWisp ? 0.07 : 0.09 + br.len * 0.14);
         const perpAng = br.angle + Math.PI * 0.5;
         const droop = -0.35 * s * (1 - s * 0.44) * (0.38 + br.wt * 0.82) + Math.pow(s, 2.8) * 0.21;
         const radial = s * br.len;
         x = Math.cos(br.angle) * radial + Math.cos(perpAng) * lateral;
         z = Math.sin(br.angle) * radial + Math.sin(perpAng) * lateral;
         y = isIcicleWisp
-          ? br.yWhorl + droop - 0.03 - Math.random() * 0.14
-          : br.yWhorl + droop + 0.065 + Math.random() * 0.055;
+          ? br.yWhorl + droop - 0.03 - Math.random() * 0.13
+          : br.yWhorl + droop + 0.07 + Math.random() * 0.045;
 
         colors[i3] = colSnowWhite.r;
         colors[i3 + 1] = colSnowWhite.g;
         colors[i3 + 2] = colSnowWhite.b;
-        sizes[i] = isIcicleWisp ? 0.09 + Math.random() * 0.07 : 0.14 + Math.random() * 0.13;
+        sizes[i] = isIcicleWisp ? 0.09 + Math.random() * 0.06 : 0.14 + Math.random() * 0.11;
         isLight[i] = 0.0;
         particleRole[i] = 2;
         roles[i] = 2.0;
         particleRadial[i] = s;
+      } else if (i < FOLIAGE_SPLIT + INNER_LIGHTS_COUNT) {
+        // Layer 4A: Festive Jewel Micro-Lights tucked inside outer pine boughs (Ruby Red, Warm Gold & Candlelight!)
+        const br = branches[i % branches.length];
+        tNorm = br.wt;
+        const s = 0.45 + Math.random() * 0.55;
+        const lateral = (Math.random() - 0.5) * (0.12 + br.len * 0.16);
+        const perpAng = br.angle + Math.PI * 0.5;
+        const droop = -0.35 * s * (1 - s * 0.44) * (0.38 + br.wt * 0.82) + Math.pow(s, 2.8) * 0.21;
+        const radial = s * br.len;
+        x = Math.cos(br.angle) * radial + Math.cos(perpAng) * lateral;
+        z = Math.sin(br.angle) * radial + Math.sin(perpAng) * lateral;
+        y = br.yWhorl + droop + (Math.random() - 0.5) * 0.12;
+
+        const pick = Math.random();
+        const c = pick < 0.3 ? colRuby : pick < 0.7 ? colGold : colWarm;
+        colors[i3] = c.r;
+        colors[i3 + 1] = c.g;
+        colors[i3 + 2] = c.b;
+        sizes[i] = pick < 0.3 ? 0.3 : 0.24 + Math.random() * 0.06;
+        isLight[i] = 1.0;
+        particleRole[i] = 3;
+        roles[i] = 3.0;
+        particleRadial[i] = s;
       } else {
-        // Layer 4: Draped Catenary Fairy-Light Garlands (natural scalloped sag + bright hero bulbs)
-        const gIdx = i - FOLIAGE_SPLIT;
-        const gTotal = PARTICLE_COUNT - FOLIAGE_SPLIT;
+        // Layer 4B: Draped Catenary Fairy-Light Garlands (warm gold + occasional ruby/candlelight hero bulbs)
+        const gIdx = i - (FOLIAGE_SPLIT + INNER_LIGHTS_COUNT);
+        const gTotal = PARTICLE_COUNT - (FOLIAGE_SPLIT + INNER_LIGHTS_COUNT);
         const t = gIdx / gTotal;
         tNorm = t;
         const strand = gIdx % 2;
@@ -638,17 +672,17 @@ export default function ThreeChristmasTree({
         const skirtFlare = 1.0 + Math.pow(t, 3.2) * 0.14;
         const coneR = (0.22 + Math.pow(t, 0.86) * 2.6) * skirtFlare;
         const scallopSag = -Math.abs(Math.sin(angle * 3.5)) * 0.14 * (0.3 + t * 0.7);
-        const r = coneR + 0.065 + (Math.random() - 0.5) * 0.07;
+        const r = coneR + 0.075 + (Math.random() - 0.5) * 0.06;
 
         x = Math.cos(angle) * r;
         z = Math.sin(angle) * r;
-        y = 3.04 - t * 5.6 + scallopSag + (Math.random() - 0.5) * 0.045;
+        y = 3.04 - t * 5.6 + scallopSag + (Math.random() - 0.5) * 0.04;
 
-        const c = gIdx % 3 === 0 ? colWarm : colGold;
+        const c = gIdx % 9 === 0 ? colRuby : gIdx % 3 === 0 ? colWarm : colGold;
         colors[i3] = c.r;
         colors[i3 + 1] = c.g;
         colors[i3 + 2] = c.b;
-        sizes[i] = gIdx % 6 === 0 ? 0.36 : 0.21;
+        sizes[i] = gIdx % 6 === 0 ? 0.34 : 0.2;
         isLight[i] = 1.0;
         particleRole[i] = 3;
         roles[i] = 3.0;
@@ -680,15 +714,48 @@ export default function ThreeChristmasTree({
       phases[i] = Math.random() * Math.PI * 2;
     }
 
-    const treeGeo = new THREE.BufferGeometry();
-    treeGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    treeGeo.setAttribute('aGalaxyPos', new THREE.BufferAttribute(galaxyPos, 3));
-    treeGeo.setAttribute('aHeartPos', new THREE.BufferAttribute(heartPos, 3));
-    treeGeo.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
-    treeGeo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
-    treeGeo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
-    treeGeo.setAttribute('aIsLight', new THREE.BufferAttribute(isLight, 1));
-    treeGeo.setAttribute('aRole', new THREE.BufferAttribute(roles, 1));
+    const sharedTreeUniforms = {
+      uTime: { value: 0 },
+      uMorph: { value: 0 },
+      uHeart: { value: 0 },
+      uIntro: { value: 0 },
+      uWaveProgress: { value: 0 },
+      uBeat: { value: 0 },
+      uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) },
+    };
+
+    // Pass 1: Lush Evergreen Pine Foliage, Cedar Bark & Upper-Bough Snow (NormalBlending + depthWrite -> NEVER washes out to white!)
+    const foliageGeo = new THREE.BufferGeometry();
+    foliageGeo.setAttribute('position', new THREE.BufferAttribute(positions.subarray(0, FOLIAGE_SPLIT * 3), 3));
+    foliageGeo.setAttribute('aGalaxyPos', new THREE.BufferAttribute(galaxyPos.subarray(0, FOLIAGE_SPLIT * 3), 3));
+    foliageGeo.setAttribute('aHeartPos', new THREE.BufferAttribute(heartPos.subarray(0, FOLIAGE_SPLIT * 3), 3));
+    foliageGeo.setAttribute('aColor', new THREE.BufferAttribute(colors.subarray(0, FOLIAGE_SPLIT * 3), 3));
+    foliageGeo.setAttribute('aSize', new THREE.BufferAttribute(sizes.subarray(0, FOLIAGE_SPLIT), 1));
+    foliageGeo.setAttribute('aPhase', new THREE.BufferAttribute(phases.subarray(0, FOLIAGE_SPLIT), 1));
+    foliageGeo.setAttribute('aIsLight', new THREE.BufferAttribute(isLight.subarray(0, FOLIAGE_SPLIT), 1));
+    foliageGeo.setAttribute('aRole', new THREE.BufferAttribute(roles.subarray(0, FOLIAGE_SPLIT), 1));
+
+    const foliageMat = new THREE.ShaderMaterial({
+      vertexShader: TREE_VERTEX_SHADER,
+      fragmentShader: FOLIAGE_FRAGMENT_SHADER,
+      transparent: true,
+      depthWrite: true,
+      blending: THREE.NormalBlending,
+      uniforms: sharedTreeUniforms,
+    });
+    const foliagePoints = new THREE.Points(foliageGeo, foliageMat);
+    scene.add(foliagePoints);
+
+    // Pass 2: Sparkling Festive Lights & Warm-Gold Catenary Garlands (AdditiveBlending -> true HDR jewel bloom!)
+    const lightsGeo = new THREE.BufferGeometry();
+    lightsGeo.setAttribute('position', new THREE.BufferAttribute(positions.subarray(FOLIAGE_SPLIT * 3), 3));
+    lightsGeo.setAttribute('aGalaxyPos', new THREE.BufferAttribute(galaxyPos.subarray(FOLIAGE_SPLIT * 3), 3));
+    lightsGeo.setAttribute('aHeartPos', new THREE.BufferAttribute(heartPos.subarray(FOLIAGE_SPLIT * 3), 3));
+    lightsGeo.setAttribute('aColor', new THREE.BufferAttribute(colors.subarray(FOLIAGE_SPLIT * 3), 3));
+    lightsGeo.setAttribute('aSize', new THREE.BufferAttribute(sizes.subarray(FOLIAGE_SPLIT), 1));
+    lightsGeo.setAttribute('aPhase', new THREE.BufferAttribute(phases.subarray(FOLIAGE_SPLIT), 1));
+    lightsGeo.setAttribute('aIsLight', new THREE.BufferAttribute(isLight.subarray(FOLIAGE_SPLIT), 1));
+    lightsGeo.setAttribute('aRole', new THREE.BufferAttribute(roles.subarray(FOLIAGE_SPLIT), 1));
 
     const treeMat = new THREE.ShaderMaterial({
       vertexShader: TREE_VERTEX_SHADER,
@@ -696,18 +763,9 @@ export default function ThreeChristmasTree({
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      uniforms: {
-        uTime: { value: 0 },
-        uMorph: { value: 0 },
-        uHeart: { value: 0 },
-        uIntro: { value: 0 },
-        uWaveProgress: { value: 0 },
-        uBeat: { value: 0 },
-        uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) },
-      },
+      uniforms: sharedTreeUniforms,
     });
-
-    const treePoints = new THREE.Points(treeGeo, treeMat);
+    const treePoints = new THREE.Points(lightsGeo, treeMat);
     scene.add(treePoints);
 
     // 3D Sculpted Multi-Faceted Bethlehem North Star at Apex
@@ -1485,23 +1543,29 @@ export default function ThreeChristmasTree({
           const cTip = new THREE.Color(data.theme.pineTip);
           const cGold = new THREE.Color(data.theme.goldLight);
           const cWarm = new THREE.Color(data.theme.warmWhite);
-          const colAttr = treeGeo.getAttribute('aColor');
+          const cAccent = new THREE.Color(data.theme.ornamentColors[0] || '#ef4444');
           for (let i = 0; i < PARTICLE_COUNT; i++) {
             const role = particleRole[i];
             if (role === 0 || role === 2) continue; // Keep bark trunk & white snow dust natural
+            const i3 = i * 3;
             if (role === 3) {
-              const c = i % 3 === 0 ? cWarm : cGold;
-              colAttr.setXYZ(i, c.r, c.g, c.b);
+              const c = i % 9 === 0 ? cAccent : i % 3 === 0 ? cWarm : cGold;
+              colors[i3] = c.r;
+              colors[i3 + 1] = c.g;
+              colors[i3 + 2] = c.b;
             } else {
               const s = particleRadial[i];
               const c =
                 s < 0.35
                   ? colShadow.clone().lerp(cCore, s / 0.35)
                   : cCore.clone().lerp(cTip, (s - 0.35) / 0.65);
-              colAttr.setXYZ(i, c.r, c.g, c.b);
+              colors[i3] = c.r;
+              colors[i3 + 1] = c.g;
+              colors[i3 + 2] = c.b;
             }
           }
-          colAttr.needsUpdate = true;
+          foliageGeo.attributes.aColor.needsUpdate = true;
+          lightsGeo.attributes.aColor.needsUpdate = true;
         }
         scene.fog.color.set(data.theme.bgHex);
         apexLight.color.set(data.theme.goldLight);
@@ -1668,7 +1732,7 @@ export default function ThreeChristmasTree({
       godRaysMat.uniforms.uIntensity.value = (0.09 + firefly * 0.09 + data.beatEnergy * 0.06) * treeCascadeEase;
       cinemaPass.uniforms.uTime.value = elapsed;
       cinemaPass.uniforms.uFlareStrength.value =
-        (isPortrait ? 0.24 : 0.34) + firefly * 0.12 + fwLife * 0.26 + (data.waveActive ? 0.18 : 0);
+        (isPortrait ? 0.18 : 0.24) + firefly * 0.08 + fwLife * 0.22 + (data.waveActive ? 0.14 : 0);
 
       const hideTreeProps = treeMat.uniforms.uMorph.value > 0.65 || treeMat.uniforms.uHeart.value > 0.35;
       starGroup.visible = !hideTreeProps;
@@ -1804,7 +1868,9 @@ export default function ThreeChristmasTree({
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       controls.dispose();
-      treeGeo.dispose();
+      foliageGeo.dispose();
+      foliageMat.dispose();
+      lightsGeo.dispose();
       treeMat.dispose();
       snowGeo.dispose();
       snowMat.dispose();

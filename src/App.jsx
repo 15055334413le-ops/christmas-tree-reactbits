@@ -501,8 +501,8 @@ export default function App() {
           }}
         />
 
-        {/* Part 4: Fullscreen 3D WebGL HDR Christmas Tree */}
-        <div className="relative z-10 h-full w-full mix-blend-screen">
+        {/* Part 4: Fullscreen 3D WebGL HDR Christmas Tree (true NormalBlending evergreen depth over aurora sky) */}
+        <div className="relative z-10 h-full w-full">
           <ThreeChristmasTree
             theme={theme}
             mode={mode}
