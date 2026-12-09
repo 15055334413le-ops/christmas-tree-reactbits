@@ -4,7 +4,81 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { playChime, playStarBurst } from '../utils/soundEngine';
+
+// Hollywood Panavision 65mm Cinema Optics Pass:
+// - Horizontal Anamorphic Golden Lens Flare Streaks on bright highlights
+// - Ultra-subtle edge-only optical Chromatic Aberration (razor-sharp center)
+// - 35mm Photochemical Filmic Grain (eliminates 8-bit banding) & Lens Vignette
+const CINEMA_OPTICS_SHADER = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uTime: { value: 0 },
+    uFlareStrength: { value: 0.34 },
+    uChromatic: { value: 0.0022 },
+    uGrain: { value: 0.016 },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform float uTime;
+    uniform float uFlareStrength;
+    uniform float uChromatic;
+    uniform float uGrain;
+    varying vec2 vUv;
+
+    float rand(vec2 co) {
+      return fract(sin(dot(co.xy, vec2(12.9898, 78.233))) * 43758.5453);
+    }
+
+    vec3 brightSample(vec2 uv) {
+      vec3 c = texture2D(tDiffuse, clamp(uv, 0.001, 0.999)).rgb;
+      float l = dot(c, vec3(0.299, 0.587, 0.114));
+      return c * smoothstep(0.68, 1.15, l);
+    }
+
+    void main() {
+      vec2 centered = vUv - vec2(0.5);
+      float r2 = dot(centered, centered);
+
+      // Edge-only optical lens chromatic aberration (center stays 100% crisp)
+      vec2 caOffset = centered * r2 * uChromatic * 4.5;
+      float r = texture2D(tDiffuse, vUv + caOffset).r;
+      float g = texture2D(tDiffuse, vUv).g;
+      float b = texture2D(tDiffuse, vUv - caOffset).b;
+      vec4 base = texture2D(tDiffuse, vUv);
+      vec3 col = vec3(r, g, b);
+
+      // Panavision Horizontal Anamorphic Lens Flare Streaks
+      vec3 streak = vec3(0.0);
+      streak += brightSample(vUv + vec2(0.014, 0.0)) * 0.24;
+      streak += brightSample(vUv - vec2(0.014, 0.0)) * 0.24;
+      streak += brightSample(vUv + vec2(0.032, 0.0)) * 0.16;
+      streak += brightSample(vUv - vec2(0.032, 0.0)) * 0.16;
+      streak += brightSample(vUv + vec2(0.062, 0.0)) * 0.09;
+      streak += brightSample(vUv - vec2(0.062, 0.0)) * 0.09;
+      vec3 flareTint = vec3(1.0, 0.89, 0.72);
+      col += streak * flareTint * uFlareStrength;
+
+      // Subtle cinematic S-curve contrast & optical lens vignette
+      float vig = 1.0 - smoothstep(0.28, 0.92, r2 * 1.35) * 0.28;
+      col *= vig;
+
+      // Ultra-fine 35mm organic film grain (removes banding, adds photorealistic texture)
+      float grain = (rand(vUv * vec2(800.0, 450.0) + fract(uTime * 17.3)) - 0.5) * uGrain;
+      col += grain * (0.45 + 0.55 * base.a);
+
+      gl_FragColor = vec4(max(col, 0.0), base.a);
+    }
+  `,
+};
 
 const TREE_VERTEX_SHADER = `
   uniform float uTime;
@@ -209,6 +283,7 @@ export default function ThreeChristmasTree({
   snowTrigger = 0,
   goldSnow = false,
   heartMode = false,
+  cinemaMode = false,
   wideShotSignal = 0,
   audioEnergyRef,
   gestureRef,
@@ -225,6 +300,8 @@ export default function ThreeChristmasTree({
   const controlsDataRef = useRef({
     targetMorph: 0,
     targetHeart: 0,
+    cinemaMode: false,
+    cinemaTime: 0,
     waveProgress: 0,
     waveActive: false,
     beatEnergy: 0,
@@ -248,6 +325,7 @@ export default function ThreeChristmasTree({
 
   controlsDataRef.current.targetMorph = mode === 'galaxy' ? 1 : 0;
   controlsDataRef.current.targetHeart = heartMode ? 1 : 0;
+  controlsDataRef.current.cinemaMode = cinemaMode;
   controlsDataRef.current.introPaused = introPaused;
   controlsDataRef.current.goldSnow = goldSnow ? 1 : 0;
   controlsDataRef.current.theme = theme;
@@ -337,6 +415,11 @@ export default function ThreeChristmasTree({
       0.38
     );
     composer.addPass(bloomPass);
+
+    // Hollywood Panavision Anamorphic Optics + Subtle Film Grain + Lens Vignette
+    const cinemaPass = new ShaderPass(CINEMA_OPTICS_SHADER);
+    cinemaPass.uniforms.uFlareStrength.value = isPortrait ? 0.24 : 0.34;
+    composer.addPass(cinemaPass);
 
     // Smooth 3D OrbitControls
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -675,6 +758,77 @@ export default function ThreeChristmasTree({
     starGroup.add(spikeV, spikeH, spikeZ, diagRay1, diagRay2, diagRay3, diagRay4, starHalo);
     starGroup.userData = { isStar: true, label: '点击点亮圣诞树礼赞' };
     scene.add(starGroup);
+
+    // Volumetric Tyndall God-Ray Light Shafts descending softly from the Apex North Star
+    const godRaysGeo = new THREE.ConeGeometry(3.45, 7.2, 44, 1, true);
+    const godRaysMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uTime: { value: 0 },
+        uColor: { value: new THREE.Color(theme.goldLight) },
+        uIntensity: { value: 0.16 },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vNormalDir;
+        varying vec3 vViewDir;
+        void main() {
+          vUv = uv;
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vNormalDir = normalize(normalMatrix * normal);
+          vViewDir = normalize(-mvPos.xyz);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec3 uColor;
+        uniform float uIntensity;
+        varying vec2 vUv;
+        varying vec3 vNormalDir;
+        varying vec3 vViewDir;
+        void main() {
+          // Soft Fresnel edge fade so cone silhouettes are completely invisible
+          float fresnel = pow(abs(dot(normalize(vNormalDir), normalize(vViewDir))), 1.7);
+          // Smooth vertical falloff: brightest near apex star (vUv.y = 1), fading out softly near snowfield
+          float vertical = smoothstep(0.0, 0.45, vUv.y) * smoothstep(1.0, 0.86, vUv.y);
+          // Animated Tyndall volumetric light shafts
+          float ang = vUv.x * 6.2831853;
+          float shafts = 0.55 + 0.45 * sin(ang * 7.0 + uTime * 0.25) * cos(ang * 4.0 - uTime * 0.18);
+          float alpha = fresnel * vertical * shafts * uIntensity;
+          gl_FragColor = vec4(uColor, alpha);
+        }
+      `,
+    });
+    const godRaysMesh = new THREE.Mesh(godRaysGeo, godRaysMat);
+    godRaysMesh.position.set(0, -0.15, 0);
+    scene.add(godRaysMesh);
+
+    // Genesis Star Descent Comet Tail (120 golden stardust particles trailing the falling star)
+    const COMET_COUNT = 120;
+    const cometPos = new Float32Array(COMET_COUNT * 3);
+    const cometOffsets = new Float32Array(COMET_COUNT * 3);
+    for (let i = 0; i < COMET_COUNT; i++) {
+      const f = i / COMET_COUNT;
+      cometOffsets[i * 3] = (Math.random() - 0.5) * (0.14 + f * 0.42);
+      cometOffsets[i * 3 + 1] = f * 3.4 + Math.random() * 0.35;
+      cometOffsets[i * 3 + 2] = (Math.random() - 0.5) * (0.14 + f * 0.42);
+    }
+    const cometGeo = new THREE.BufferGeometry();
+    cometGeo.setAttribute('position', new THREE.BufferAttribute(cometPos, 3));
+    const cometMat = new THREE.PointsMaterial({
+      color: theme.goldLight,
+      size: 0.14,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const cometPoints = new THREE.Points(cometGeo, cometMat);
+    scene.add(cometPoints);
 
     // 3D Shockwave Ring at Apex when Genesis Star lands
     const ringGeo = new THREE.RingGeometry(0.18, 0.25, 64);
@@ -1355,6 +1509,8 @@ export default function ThreeChristmasTree({
         starMat.color.set(data.theme.warmWhite);
         starMat.emissive.set(data.theme.goldLight);
         starHaloMat.color.set(data.theme.goldLight);
+        godRaysMat.uniforms.uColor.value.set(data.theme.goldLight);
+        cometMat.color.set(data.theme.goldLight);
         glowPoolMat.uniforms.uColor.value.set(data.theme.goldLight);
         motesMat.uniforms.uColor.value.set(data.theme.goldLight);
         ringMat.color.set(data.theme.goldLight);
@@ -1363,28 +1519,46 @@ export default function ThreeChristmasTree({
         lastThemeId = data.theme.id;
       }
 
-      // One-Take Opening Sequence (waits for PrologueOverlay to finish):
-      // 0.0s -> 1.1s: Genesis Star descends from high above (y=9.5 -> y=3.35)
-      // 1.1s -> 3.0s: Shockwave ring + 32k tree cascades downward + camera swoops to hero angle
+      // Hollywood 3-Act One-Take Opening Steadicam Sequence:
+      // Act 1 (0.0s -> 1.6s): Low-angle crane tracking the falling Genesis Star & comet tail
+      // Act 2 (1.6s -> 4.1s): Sweeping IMAX spiral orbit + subtle cinema bank past cascading 56k spruce boughs
+      // Act 3 (4.1s -> 5.6s): Silky hero dolly settle to golden-ratio framing
       if (!data.introPaused) {
         data.introTime += dt;
       }
-      const starDropT = Math.min(1, data.introTime / 1.1);
+      const starDropT = Math.min(1, data.introTime / 1.45);
       const starDropEase = 1 - Math.pow(1 - starDropT, 3);
-      const treeCascadeT = Math.max(0, Math.min(1, (data.introTime - 1.05) / 1.95));
-      const treeCascadeEase = 1 - Math.pow(1 - treeCascadeT, 2.5);
+      const treeCascadeT = Math.max(0, Math.min(1, (data.introTime - 1.35) / 2.25));
+      const treeCascadeEase = 1 - Math.pow(1 - treeCascadeT, 2.4);
 
       if (!data.introDone) {
         controls.enabled = false;
-        const swoopT = Math.min(1, data.introTime / 3.0);
-        const swoopEase = 1 - Math.pow(1 - swoopT, 3);
-        const angle = (1 - swoopEase) * Math.PI * 0.75;
-        const radius = THREE.MathUtils.lerp(heroDist + 4.5, heroDist, swoopEase);
-        const camY = THREE.MathUtils.lerp(5.2, 1.4, swoopEase);
-        camera.position.set(Math.sin(angle) * radius, camY, Math.cos(angle) * radius);
-        camera.lookAt(0, THREE.MathUtils.lerp(2.4, 0.35, swoopEase), 0);
+        const totalIntro = 5.4;
+        const p = Math.min(1, data.introTime / totalIntro);
+        const smoothP = p * p * (3 - 2 * p);
 
-        if (data.introTime >= 3.0) {
+        // Sweeping 190° technocrane arc + vertical S-curve crane boom
+        const angle = (1 - smoothP) * Math.PI * 1.05;
+        const radius =
+          THREE.MathUtils.lerp(heroDist + 2.8, heroDist, smoothP) -
+          Math.sin(smoothP * Math.PI) * 1.85;
+        // Start low looking up at falling star -> boom high over boughs -> settle to hero eye level
+        const camY =
+          p < 0.32
+            ? THREE.MathUtils.lerp(-0.9, 1.85, p / 0.32)
+            : THREE.MathUtils.lerp(1.85 + Math.sin(((p - 0.32) / 0.68) * Math.PI) * 1.65, 1.4, (p - 0.32) / 0.68);
+        camera.position.set(Math.sin(angle) * radius, camY, Math.cos(angle) * radius);
+
+        // Follow-cam target: tracks falling Genesis Star first, then glides smoothly to tree heart
+        const starCurY = THREE.MathUtils.lerp(10.5, 3.38, starDropEase);
+        const lookY = p < 0.28 ? THREE.MathUtils.lerp(starCurY * 0.72, 2.4, p / 0.28) : THREE.MathUtils.lerp(2.4, 0.35, (p - 0.28) / 0.72);
+        camera.lookAt(0, lookY, 0);
+
+        // Subtle Hollywood Dutch-roll bank during the high-speed spiral crane sweep
+        const rollAmount = Math.sin(smoothP * Math.PI) * 0.042 * (1 - smoothP * 0.5);
+        camera.rotation.z += rollAmount;
+
+        if (data.introTime >= totalIntro) {
           data.introDone = true;
           controls.enabled = true;
           controls.target.set(0, 0.35, 0);
@@ -1392,12 +1566,28 @@ export default function ThreeChristmasTree({
         }
       }
 
-      // Shockwave ring right after star lands at 1.05s
-      const ringElapsed = data.introTime - 1.05;
-      if (ringElapsed > 0 && ringElapsed < 1.3) {
-        const rp = ringElapsed / 1.3;
-        shockwaveRing.scale.setScalar(1 + rp * 18);
-        ringMat.opacity = (1 - rp) * 0.75;
+      // Update Genesis Star Descent Comet Tail during opening
+      const cometVis = !data.introPaused && data.introTime < 2.2 ? Math.max(0, 1 - Math.max(0, (data.introTime - 1.35) / 0.85)) : 0;
+      cometPoints.visible = cometVis > 0.01;
+      if (cometPoints.visible) {
+        const starCurY = THREE.MathUtils.lerp(10.5, 3.38, starDropEase);
+        const tailStretch = 0.25 + (1 - starDropEase) * 1.35;
+        cometMat.opacity = cometVis * 0.85;
+        for (let i = 0; i < COMET_COUNT; i++) {
+          const i3 = i * 3;
+          cometPos[i3] = cometOffsets[i3] * (1 + (1 - cometVis) * 2.2) + Math.sin(elapsed * 8 + i) * 0.04;
+          cometPos[i3 + 1] = starCurY + cometOffsets[i3 + 1] * tailStretch;
+          cometPos[i3 + 2] = cometOffsets[i3 + 2] * (1 + (1 - cometVis) * 2.2) + Math.cos(elapsed * 8 + i) * 0.04;
+        }
+        cometGeo.attributes.position.needsUpdate = true;
+      }
+
+      // Shockwave ring right after star lands at 1.4s
+      const ringElapsed = data.introTime - 1.4;
+      if (ringElapsed > 0 && ringElapsed < 1.35) {
+        const rp = ringElapsed / 1.35;
+        shockwaveRing.scale.setScalar(1 + rp * 19);
+        ringMat.opacity = (1 - rp) * 0.78;
       } else {
         ringMat.opacity = 0;
       }
@@ -1463,7 +1653,7 @@ export default function ThreeChristmasTree({
       }
 
       // Genesis Star position, rotation & firefly-like organic breathing glow
-      starGroup.position.y = THREE.MathUtils.lerp(9.5, 3.38, starDropEase);
+      starGroup.position.y = THREE.MathUtils.lerp(10.5, 3.38, starDropEase);
       starGroup.rotation.y = elapsed * 0.45 + (1 - starDropEase) * 6.0;
       const breathWave = 0.5 + 0.5 * Math.sin(elapsed * 1.35 + Math.sin(elapsed * 0.65) * 0.45);
       const firefly = Math.pow(breathWave, 1.85);
@@ -1472,8 +1662,17 @@ export default function ThreeChristmasTree({
       apexLight.intensity = 0.95 + firefly * 3.5 + data.beatEnergy * 1.2;
       const starPulse = 0.92 + firefly * 0.22 + data.beatEnergy * 0.16;
       starGroup.scale.setScalar(hoveredMesh === starGroup ? starPulse * 1.2 : starPulse);
+
+      // Volumetric God-Rays & Panavision Anamorphic Lens Flare dynamic intensity
+      godRaysMat.uniforms.uTime.value = elapsed;
+      godRaysMat.uniforms.uIntensity.value = (0.09 + firefly * 0.09 + data.beatEnergy * 0.06) * treeCascadeEase;
+      cinemaPass.uniforms.uTime.value = elapsed;
+      cinemaPass.uniforms.uFlareStrength.value =
+        (isPortrait ? 0.24 : 0.34) + firefly * 0.12 + fwLife * 0.26 + (data.waveActive ? 0.18 : 0);
+
       const hideTreeProps = treeMat.uniforms.uMorph.value > 0.65 || treeMat.uniforms.uHeart.value > 0.35;
       starGroup.visible = !hideTreeProps;
+      godRaysMesh.visible = !hideTreeProps && treeCascadeEase > 0.2;
       ornamentGroup.visible = !hideTreeProps && treeCascadeEase > 0.45;
       groundSnowPoints.visible = !hideTreeProps && treeCascadeEase > 0.35;
       forestPoints.visible = !hideTreeProps && treeCascadeEase > 0.45;
@@ -1495,9 +1694,58 @@ export default function ThreeChristmasTree({
         m.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.15);
       }
 
-      // Smooth camera focus OR panoramic wide-shot zoom-out
+      // Director's Cut Multi-Shot Cinema Mode OR Smooth Follow-Cam Focus OR Panoramic Wide-Shot
       const nowMs = performance.now();
-      if (data.introDone && nowMs < data.wideShotUntil) {
+      if (data.introDone && data.cinemaMode) {
+        data.cinemaTime += dt;
+        const ct = data.cinemaTime;
+        // 4 iconic Hollywood shots cycling smoothly every 8 seconds with continuous sinusoidal technocrane flow
+        const shotCycle = (ct % 32) / 8; // 0..4
+        const shotIdx = Math.floor(shotCycle);
+        const st = shotCycle - shotIdx;
+        const sEase = st * st * (3 - 2 * st);
+
+        let desDist = heroDist;
+        let desY = 1.4;
+        let desTargetY = 0.35;
+        let orbitSpeed = 0.24;
+
+        if (shotIdx === 0) {
+          // Shot 1: Low-Angle Cathedral Tilt-Up (gliding low over snowfield looking up to North Star)
+          desDist = isPortrait ? 9.8 : 7.6;
+          desY = THREE.MathUtils.lerp(-0.95, 0.25, sEase);
+          desTargetY = THREE.MathUtils.lerp(1.45, 2.25, sEase);
+          orbitSpeed = 0.22;
+        } else if (shotIdx === 1) {
+          // Shot 2: Spiral Garland Macro Tracking Shot (gliding close up along the golden fairy-light spiral)
+          desDist = isPortrait ? 8.6 : 6.5;
+          desY = THREE.MathUtils.lerp(-0.3, 2.4, sEase);
+          desTargetY = THREE.MathUtils.lerp(-0.2, 2.0, sEase);
+          orbitSpeed = 0.36;
+        } else if (shotIdx === 2) {
+          // Shot 3: High Aerial Technocrane Sweep (looking down across glowing spruce crown & forest)
+          desDist = isPortrait ? 13.6 : 10.6;
+          desY = THREE.MathUtils.lerp(4.4, 3.1, sEase);
+          desTargetY = 0.2;
+          orbitSpeed = 0.26;
+        } else {
+          // Shot 4: IMAX Wide Establishing Hero Orbit
+          desDist = isPortrait ? 14.8 : 11.9;
+          desY = THREE.MathUtils.lerp(1.8, 1.35, sEase);
+          desTargetY = 0.4;
+          orbitSpeed = 0.18;
+        }
+
+        controls.autoRotate = false;
+        const desiredAng = ct * orbitSpeed;
+        const targetPos = new THREE.Vector3(
+          Math.sin(desiredAng) * desDist,
+          desY + Math.sin(ct * 0.7) * 0.08,
+          Math.cos(desiredAng) * desDist
+        );
+        camera.position.lerp(targetPos, 0.025);
+        controls.target.lerp(new THREE.Vector3(0, desTargetY, 0), 0.032);
+      } else if (data.introDone && nowMs < data.wideShotUntil) {
         const wideTarget = new THREE.Vector3(0, 0.25, 0);
         controls.target.lerp(wideTarget, 0.05);
         const dir = camera.position.clone().sub(controls.target).normalize();
@@ -1513,7 +1761,10 @@ export default function ThreeChristmasTree({
         const nextDist = THREE.MathUtils.lerp(curDist, 6.4, 0.045);
         camera.position.copy(controls.target).addScaledVector(dir, nextDist);
       } else if (data.introDone) {
-        controls.target.lerp(new THREE.Vector3(0, 0.35, 0), 0.05);
+        // Subtle ARRI Alexa handheld breathing micro-float in standard view
+        const breathY = 0.35 + Math.sin(elapsed * 0.55) * 0.028;
+        const breathX = Math.cos(elapsed * 0.38) * 0.022;
+        controls.target.lerp(new THREE.Vector3(breathX, breathY, 0), 0.04);
       }
 
       // Hand gesture camera orbit & zoom override
@@ -1535,7 +1786,7 @@ export default function ThreeChristmasTree({
           const nextDist = THREE.MathUtils.lerp(curDist, desiredDist, 0.1);
           camera.position.copy(controls.target).addScaledVector(dir, nextDist);
         }
-      } else {
+      } else if (!data.cinemaMode) {
         controls.autoRotate = true;
       }
 
@@ -1567,6 +1818,10 @@ export default function ThreeChristmasTree({
       motesMat.dispose();
       starHaloGeo.dispose();
       starHaloMat.dispose();
+      godRaysGeo.dispose();
+      godRaysMat.dispose();
+      cometGeo.dispose();
+      cometMat.dispose();
       bgStarGeo.dispose();
       bgStarMat.dispose();
       ringGeo.dispose();

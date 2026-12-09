@@ -3,6 +3,7 @@ import {
   Camera,
   Eye,
   EyeOff,
+  Film,
   Hand,
   Heart,
   Layers,
@@ -96,6 +97,7 @@ export default function App() {
   const [wishDrawerOpen, setWishDrawerOpen] = useState(false);
   const [focusWishId, setFocusWishId] = useState(null);
   const [focusMode, setFocusMode] = useState(false);
+  const [cinemaMode, setCinemaMode] = useState(false);
 
   const [burstSignal, setBurstSignal] = useState(0);
   const [beatPulse, setBeatPulse] = useState(0);
@@ -322,6 +324,21 @@ export default function App() {
         },
       },
       {
+        id: 'cinema',
+        label: cinemaMode ? '退出电影运镜' : '好莱坞电影运镜',
+        icon: <Film size={18} />,
+        active: cinemaMode,
+        activeColor: theme.accent,
+        onClick: () => {
+          setCinemaMode((c) => {
+            const next = !c;
+            setToast(next ? '好莱坞导演运镜已开启 · 2.39:1 宽银幕' : '已切回自由交互视角');
+            return next;
+          });
+          playChime(6, 0.09);
+        },
+      },
+      {
         id: 'theme',
         label: `氛围 · ${theme.name}`,
         icon: <Palette size={18} />,
@@ -419,6 +436,7 @@ export default function App() {
         active: false,
         onClick: () => {
           setMode('tree');
+          setCinemaMode(false);
           setNoteOpen(false);
           setNoteShownOnce(false);
           setHudVisible(false);
@@ -428,7 +446,7 @@ export default function App() {
         },
       },
     ],
-    [mode, theme, bgStyleIdx, isMusicPlaying, carolIdx, micActive, isWishOpen, gestureEnabled, noteOpen]
+    [mode, cinemaMode, theme, bgStyleIdx, isMusicPlaying, carolIdx, micActive, isWishOpen, gestureEnabled, noteOpen]
   );
 
   return (
@@ -496,6 +514,7 @@ export default function App() {
             focusWishId={focusWishId}
             snowTrigger={snowTrigger}
             goldSnow={goldSnow}
+            cinemaMode={cinemaMode}
             wideShotSignal={wideShotSignal}
             audioEnergyRef={audioEnergyRef}
             gestureRef={gestureRef}
@@ -518,6 +537,25 @@ export default function App() {
         </div>
 
         {/* Act 3: Playful Interactive Christmas Note with Runaway Button */}
+        {/* Hollywood 2.39:1 Anamorphic Cinema Letterbox Bars (glides smoothly in during Cinema Cut) */}
+        <div
+          aria-hidden
+          className="pointer-events-none fixed inset-x-0 top-0 z-35 flex h-[7.5vh] items-center justify-between bg-black/92 px-6 transition-transform duration-1000 ease-out"
+          style={{ transform: cinemaMode ? 'translateY(0)' : 'translateY(-100%)' }}
+        >
+          <span className="font-mono text-[10px] tracking-[0.28em] text-white/50">
+            ANAMORPHIC 2.39:1 · DIRECTOR CAM
+          </span>
+          <span className="font-mono text-[10px] tracking-[0.22em] text-amber-200/60">
+            65MM OPTICS · LIVE
+          </span>
+        </div>
+        <div
+          aria-hidden
+          className="pointer-events-none fixed inset-x-0 bottom-0 z-35 h-[7.5vh] bg-black/92 transition-transform duration-1000 ease-out"
+          style={{ transform: cinemaMode ? 'translateY(0)' : 'translateY(100%)' }}
+        />
+
         <PlayfulChristmasNote
           open={noteOpen && !focusMode}
           herName={herName || '你'}
